@@ -410,6 +410,8 @@ if (Recognition) {
     $("voice-language").textContent = hindi ? "हिं" : "EN";
     $("voice-language").setAttribute("aria-label", `Voice language: ${hindi ? "Hindi" : "English"}. Tap to change`);
   };
+  const sheet = (on) => { $("listening").hidden = !on; $("listening").setAttribute("aria-hidden", String(!on)); };
+
   // Hold the button to speak, let go to send. continuous:true keeps a pause in the middle of a
   // sentence from ending the turn, which is what cut "hey so... order a dosa" down to "Hey so".
   const listen = () => {
@@ -417,22 +419,37 @@ if (Recognition) {
     stopSpeaking();
     recognition = Object.assign(new Recognition(), { lang: voiceLanguage, interimResults: true, continuous: true });
     let heard = "";
-    recognition.onresult = (e) => { heard = [...e.results].map((r) => r[0].transcript).join(""); $("message").value = heard; grow(); };
-    recognition.onerror = (e) => { if (e.error === "not-allowed") addGenie().say("The microphone is blocked. Allow it in your browser's site settings, or type instead."); };
+    recognition.onresult = (e) => {
+      heard = [...e.results].map((r) => r[0].transcript).join("");
+      $("message").value = heard;
+      $("listening-text").textContent = heard || "Listening\u2026";
+      grow();
+    };
+    recognition.onerror = (e) => {
+      sheet(false);
+      if (e.error === "not-allowed") addGenie().say("The microphone is blocked. Allow it in your browser's site settings, or type instead.");
+    };
     recognition.onend = () => {
       recognition = null;
       $("mic").setAttribute("aria-pressed", "false");
+      sheet(false);
       if (heard.trim()) { $("message").value = ""; grow(); spokenLast = true; send(heard); }
     };
     $("mic").setAttribute("aria-pressed", "true");
-    try { recognition.start(); } catch { recognition = null; }
+    try {
+      recognition.start();
+      $("listening-text").textContent = "Listening\u2026";
+      sheet(true);
+    } catch { recognition = null; sheet(false); }
   };
   const done = () => { if (recognition) recognition.stop(); };
 
   $("mic").onpointerdown = (e) => { e.preventDefault(); listen(); };
-  $("mic").onpointerup = done;
-  $("mic").onpointerleave = done;
   $("mic").onpointercancel = done;
+  // On the window, not the button: a finger lifted anywhere, or the tab losing focus, must still
+  // close the sheet. A sheet that stayed open would cover the whole page.
+  addEventListener("pointerup", done);
+  addEventListener("blur", done);
   // A button is reachable by keyboard too: hold the key, let go to send.
   $("mic").onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); listen(); } };
   $("mic").onkeyup = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); done(); } };

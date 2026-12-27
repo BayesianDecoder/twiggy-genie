@@ -90,6 +90,20 @@
       </section>
     </dialog>
 
+    <!-- Shown only while the mic button is held down. -->
+    <div id="listening" class="listening" hidden aria-hidden="true">
+      <div class="listening-card">
+        <div class="listening-mic">
+          <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <p id="listening-text" class="listening-text">Listening&hellip;</p>
+        <p class="listening-hint">Let go to send</p>
+      </div>
+    </div>
+
     <noscript>Twiggy needs JavaScript. The API works without it: see <a href="/docs">the API pages</a>.</noscript>
   </body>
 </html>
