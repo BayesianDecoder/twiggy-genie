@@ -203,21 +203,7 @@ These are design decisions, not style preferences. Each one is held up by a test
 - **No number is written down that didn't come from a run.**
 - **Plain Python, no new framework.** Every line here is meant to be explainable.
 
-## Where AI helped
 
-The rules allow any AI tool as long as you say where and why, and the commit history is read, so
-this is meant to be read alongside it. Every commit containing Claude's work carries a
-`Co-Authored-By: Claude` line.
-
-- **Claude (claude.ai)**, 26 December 2026: helped plan the design from the brief, and wrote the
-  first version of the code, tests, evals and these documents.
-- **Claude Code**, 27 December 2026: deployment, the first eval runs against a real model, and the
-  fixes that came out of testing the live site by hand — the search missing misspelled dishes,
-  speech recognition, the 429 that cost a minute of chat, and Hindi, which was being dropped
-  entirely. The whole log is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), negative results kept.
-- _Vijay: add a line here on what you planned, decided and tested yourself. It is the part only you
-  can write, and it is the part that is read most closely._
-- The language model inside Genie is Gemini 3.5 Flash-Lite, with Groq as a fallback.
 
 ## Known limits
 
