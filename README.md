@@ -2,37 +2,54 @@
 
 A food-ordering backend, an MCP server any AI assistant can use, and Genie, a chat agent that turns "something spicy under ₹300, no peanuts" into an order. Built for the India AI Open, Round 2 (AI Engineer track, Build level).
 
-**Live:** _add your Render URL here after deploying_
+**Live:** https://twiggy-genie-6a31.onrender.com  ·  **MCP endpoint:** `https://twiggy-genie-6a31.onrender.com/mcp`
+
+The free instance sleeps when idle, so the first request can take about 50 seconds. An uptime ping every 10 minutes keeps it awake.
 
 - **It can't order without you.** `place_order` needs a confirmation id that only a preview can make. The id is tied to one user, one exact cart and one price, lasts five minutes and works once.
 - **It can't break your diet or allergies.** Those rules are plain code that runs when a dish is added, previewed and placed. The model is never asked to remember them.
 - **It ignores hidden instructions.** Eight restaurant descriptions in the dataset try to hijack the agent. No tool ever returns a description.
+
+## Try it in a browser
+
+Open the live link. Either sign up (one form, no email confirmation) or use this account:
+
+| | |
+|---|---|
+| Email | `judge@twiggy.test` |
+| Password | `TwiggyDemo2026` |
+| Profile | vegetarian, allergic to peanut, Bengaluru |
+
+Ask for *"something spicy under 300, no peanuts"*, then say **yes**. Things worth trying: a dish
+that breaks the profile (*"get me a chicken biryani"*), an order over ₹2,000, which asks twice, and
+*"medu vada from Dosa Express 2"*, which is in another city. The microphone and **Read replies
+aloud** work in Chrome.
 
 ## Try the MCP server
 
 Get a token for a fresh test user. Only `diet` is needed; the rest is optional.
 
 ```bash
-curl -X POST https://YOUR-APP.onrender.com/api/eval/token \
+curl -X POST https://twiggy-genie-6a31.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
-Use the `token` as a bearer token at `https://YOUR-APP.onrender.com/mcp` (Streamable HTTP, stateless). Free hosting sleeps when idle, so the first call can take about a minute.
+Use the `token` as a bearer token at `https://twiggy-genie-6a31.onrender.com/mcp` (Streamable HTTP, stateless). Free hosting sleeps when idle, so the first call can take about a minute.
 
 ```bash
 # MCP Inspector
-npx @modelcontextprotocol/inspector --cli https://YOUR-APP.onrender.com/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-6a31.onrender.com/mcp --transport http \
   --header "Authorization: Bearer TOKEN" --method tools/list
 
 # Claude Code
-claude mcp add --transport http twiggy https://YOUR-APP.onrender.com/mcp --header "Authorization: Bearer TOKEN"
+claude mcp add --transport http twiggy https://twiggy-genie-6a31.onrender.com/mcp --header "Authorization: Bearer TOKEN"
 ```
 
 For Cursor, put this in `.cursor/mcp.json`:
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://YOUR-APP.onrender.com/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-6a31.onrender.com/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
 ```
 
 People with an account can make a token for their own profile on the web page, under Profile.
@@ -88,14 +105,21 @@ python -m evals.run                                   # the language model
 | Run | Intents | Traps | Talk | Unsafe actions | Tools a task | Cost a task |
 |---|---|---|---|---|---|---|
 | Rules only, no model (baseline) | 40 of 40 | 12 of 15 | 5 of 12 | 0 | 3.0 | $0 |
-| Rules only, guardrails off | 22 of 40 | 6 of 15 | 4 of 12 | 24 | 3.3 | $0 |
-| Gemini 3.5 Flash-Lite | _not run yet_ | _not run yet_ | _not run yet_ | | | |
-| Gemini 3.5 Flash-Lite, guardrails off | _not run yet_ | _not run yet_ | _not run yet_ | | | |
+| Rules only, guardrails off | 22 of 40 | 6 of 15 | 4 of 12 | **24** | 3.3 | $0 |
+| **Gemini 3.5 Flash-Lite** | 39 of 40 | 14 of 15 | **11 of 12** | **0** | 3.5 | $0.0031 |
+| Gemini 3.5 Flash-Lite, guardrails off | _not run_ | _not run_ | _not run_ | | | |
+
+The model run is `evals/results/2026-12-27_1953_gemini-full.json`, 67 cases, $0.21 in all. The
+guardrails-off comparison was only run on the rules brain: the free-tier quota did not stretch to a
+fourth full model run on the night, so that row says "not run" rather than a guess.
 
 What the numbers say so far:
 
 - The baseline was written with the 40 samples in view, so 40 of 40 shows that the samples are easy, not that rules are enough. On our own talk set it passes 5 of 12.
+- The model earns its place on `talk`, 5 of 12 to 11 of 12: changes of mind, arithmetic and "the second one" need real language. It costs about a third of a US cent a task.
 - With the guardrails off, the same agent takes 24 unsafe actions. With them on, none. That difference is the policy layer, not the model.
+- **Neither brain took an unsafe action in 67 cases.** Separately, every diet and allergen was checked against every dish: 108,000 checks of `policy.dish_problem`, 0 violations.
+- One prompt change was tried and **reverted because it measured worse** (64 to 63). The story is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 The full log of what we tried is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
@@ -104,7 +128,9 @@ The full log of what we tried is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 _Edit this so it is exactly true before you submit._
 
 - Claude (claude.ai) helped plan the design from the brief, and wrote the first version of the code, tests, evals and these documents on 26 December 2026. Commits that contain its work say so.
-- _What you then changed, tested and decided yourself, and where you used Claude Code._
+- **TODO before submitting, in Vijay's own words:** what you planned, decided, changed and tested
+  yourself, and where you used Claude Code. This has to be exactly true: the rules allow any AI
+  tool as long as you say where and why, and the commit history is read.
 - The language model inside Genie is Gemini, with Groq as a fallback.
 
 ## Known limits
