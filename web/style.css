@@ -1,0 +1,203 @@
+/* One idea: Genie writes your order on a pink carbon-copy kitchen ticket. The ticket is the only
+   loud thing on the page. Everything else is a quiet steel counter with plain type on it. */
+
+@font-face { font-family: Mukta; font-weight: 400; font-display: swap; src: url(/fonts/mukta-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Mukta; font-weight: 600; font-display: swap; src: url(/fonts/mukta-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: Mukta; font-weight: 800; font-display: swap; src: url(/fonts/mukta-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: Mukta; font-weight: 400; src: url(/fonts/mukta-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+20B9; }
+@font-face { font-family: Mukta; font-weight: 600; src: url(/fonts/mukta-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+20B9; }
+@font-face { font-family: Mukta; font-weight: 800; src: url(/fonts/mukta-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+20B9; }
+@font-face { font-family: Mukta; font-weight: 400; src: url(/fonts/mukta-devanagari-400-normal.woff2) format("woff2"); unicode-range: U+0900-097F, U+200C-200D; }
+@font-face { font-family: Mukta; font-weight: 600; src: url(/fonts/mukta-devanagari-600-normal.woff2) format("woff2"); unicode-range: U+0900-097F, U+200C-200D; }
+@font-face { font-family: Mukta; font-weight: 800; src: url(/fonts/mukta-devanagari-800-normal.woff2) format("woff2"); unicode-range: U+0900-097F, U+200C-200D; }
+@font-face { font-family: Kalam; font-weight: 400; font-display: swap; src: url(/fonts/kalam-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Kalam; font-weight: 700; font-display: swap; src: url(/fonts/kalam-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: Kalam; font-weight: 400; src: url(/fonts/kalam-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+20B9; }
+@font-face { font-family: Kalam; font-weight: 700; src: url(/fonts/kalam-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+20B9; }
+@font-face { font-family: Kalam; font-weight: 400; src: url(/fonts/kalam-devanagari-400-normal.woff2) format("woff2"); unicode-range: U+0900-097F, U+200C-200D; }
+
+:root {
+  --counter: #e3e9ed;
+  --sheet: #ffffff;
+  --ink: #211e63;
+  --ink-soft: #57558c;
+  --line: #c3ccd6;
+  --ticket: #f8d5dd;
+  --rule: #df9fb0;
+  --turmeric: #f5b81c;
+  --leaf: #14693a;
+  --rust: #9c2f17;
+  --hand: Kalam, "Segoe Print", cursive;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; }
+body {
+  margin: 0; min-height: 100%; display: flex; flex-direction: column;
+  background: var(--counter); color: var(--ink);
+  font: 400 1.0625rem/1.5 Mukta, "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+code { font: inherit; font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* Buttons and fields */
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.55; }
+.primary, .second { min-height: 2.75rem; padding: 0.3rem 1.1rem; border-radius: 6px; font-weight: 600; border: 2px solid var(--ink); }
+.primary { background: var(--turmeric); }
+.primary:hover:not(:disabled) { background: #ffc93f; }
+.second { background: transparent; }
+.second:hover:not(:disabled) { background: #ffffff8c; }
+.plain { min-height: 2.75rem; padding: 0.3rem 0.6rem; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+.plain[aria-pressed="true"] { font-weight: 600; text-decoration-thickness: 3px; }
+.icon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; fill: var(--ink); stroke: var(--ink); }
+.icon:hover { background: var(--counter); }
+.icon[aria-pressed="true"] { background: var(--rust); fill: #fff; stroke: #fff; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.field { display: grid; gap: 0.1rem; font-weight: 600; }
+input, select, textarea { font: inherit; color: inherit; }
+.field input, .field select { min-height: 2.6rem; padding: 0.2rem 0.6rem; border: 1px solid var(--ink-soft); border-radius: 4px; background: var(--sheet); font-weight: 400; width: 100%; }
+.form-error { color: var(--rust); font-weight: 600; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.choice { position: relative; }
+.choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.choice span { display: block; padding: 0.35rem 0.8rem; border: 1px solid var(--ink-soft); border-radius: 4px; background: #ffffffa6; }
+.choice input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+.choice input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.never input:checked + span { background: var(--rust); border-color: var(--rust); }
+
+/* The ticket: pink paper, a row of punched holes along the top and bottom, blue ink */
+.ticket {
+  background: var(--ticket); padding: 1.7rem 1.4rem 1.5rem;
+  -webkit-mask: radial-gradient(circle 5px at 50% 0, #0000 97%, #000) 50% 0 / 20px 51% repeat-x,
+    radial-gradient(circle 5px at 50% 100%, #0000 97%, #000) 50% 100% / 20px 51% repeat-x;
+  mask: radial-gradient(circle 5px at 50% 0, #0000 97%, #000) 50% 0 / 20px 51% repeat-x,
+    radial-gradient(circle 5px at 50% 100%, #0000 97%, #000) 50% 100% / 20px 51% repeat-x;
+}
+.ticket-place { font-size: 1.45rem; font-weight: 800; line-height: 1.2; }
+.ticket-never { font: 700 1.15rem/1.35 var(--hand); color: var(--rust); }
+.ticket-lines { margin: 0.8rem 0 0; border-top: 2px solid var(--ink); }
+.ticket-line { display: grid; grid-template-columns: 1.1rem 1fr auto; column-gap: 0.6rem; align-items: baseline; padding: 0.5rem 0 0.35rem; border-bottom: 1px solid var(--rule); }
+.ticket-name { font: 400 1.2rem/1.3 var(--hand); overflow-wrap: anywhere; }
+.ticket-price { font: 700 1.15rem/1.3 var(--hand); font-variant-numeric: tabular-nums; }
+.ticket-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 0.7rem; font-weight: 800; font-size: 1.3rem; }
+.ticket-note { margin-top: 0.4rem; }
+.ticket-warning { margin-top: 0.4rem; color: var(--rust); font-weight: 600; }
+.ticket-empty { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 2px solid var(--ink); }
+.stepper { grid-column: 2 / -1; display: flex; align-items: center; gap: 0.3rem; }
+.stepper button { width: 2.2rem; height: 2.2rem; border: 1px solid var(--rule); border-radius: 4px; background: #ffffff80; font-size: 1.2rem; line-height: 1; }
+.stepper output { min-width: 1.8rem; text-align: center; font-weight: 600; }
+.fresh .ticket-name, .fresh .ticket-price { animation: write 0.45s ease-out both; }
+@keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -5% 0 0); } }
+
+/* India's own marks: a green dot for veg, a brown triangle for non-veg */
+.mark { width: 1rem; height: 1rem; border: 1.5px solid var(--leaf); display: grid; place-items: center; align-self: center; background: #fff; }
+.mark::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--leaf); }
+.mark-nonveg { border-color: #7a2a12; }
+.mark-nonveg::before { border-radius: 0; background: #7a2a12; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mark-egg { border-color: #a86a00; }
+.mark-egg::before { background: #d99a1b; border-radius: 50% / 60% 60% 40% 40%; }
+
+/* Page frame */
+.top { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem clamp(1rem, 4vw, 2.5rem); }
+.wordmark { font-weight: 800; font-size: 1.6rem; line-height: 1; color: inherit; text-decoration: none; }
+.top-actions { display: flex; gap: 0.4rem; }
+
+/* First visit: a blank ticket to fill in */
+.start { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: clamp(2rem, 6vw, 6rem); align-items: start; padding: clamp(1rem, 5vh, 4rem) clamp(1rem, 6vw, 6rem) 4rem; max-width: 84rem; margin: 0 auto; width: 100%; }
+.pitch { display: grid; gap: 1.2rem; padding-top: 1.2rem; }
+.pitch h1 { font-weight: 800; font-size: clamp(2.3rem, 5.2vw, 4.4rem); line-height: 1.02; letter-spacing: -0.015em; text-wrap: balance; }
+.pitch p { font-size: 1.2rem; max-width: 34rem; }
+.ticket-form { padding: 2rem 1.7rem 2rem; }
+.fields { display: grid; gap: 1.1rem; }
+.fields .hint { color: var(--ink-soft); }
+.ticket-form .field input, .ticket-form .field select { font: 400 1.2rem/1.3 var(--hand); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.samples { display: grid; gap: 0.6rem; justify-items: start; margin-top: 0.8rem; }
+.samples li { padding: 0.5rem 0.9rem; background: var(--sheet); border-radius: 12px 12px 12px 2px; font-size: 1.1rem; }
+.begin { margin-top: 1.2rem; }
+.account { display: grid; gap: 0.9rem; margin-top: 1.4rem; padding-top: 1.2rem; border-top: 2px solid var(--ink); }
+.account .plain { justify-self: start; padding-inline: 0; }
+.log-in-only #start-fields, .log-in-only .begin { display: none; }
+.log-in-only .account { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* The room: talk on the left, ticket on the right */
+.room { flex: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(18rem, 23rem); gap: clamp(1.5rem, 4vw, 4rem); padding: 0 clamp(1rem, 4vw, 2.5rem); max-width: 80rem; width: 100%; margin: 0 auto; height: calc(100dvh - 4.2rem); }
+.talk { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1.3rem; padding: 0.5rem 0.3rem 1.5rem; scrollbar-width: thin; }
+.log > :first-child { margin-top: auto; }
+.side { overflow-y: auto; padding-bottom: 1.5rem; scrollbar-width: thin; }
+.mine { align-self: flex-end; max-width: min(34rem, 85%); padding: 0.5rem 0.9rem; background: var(--sheet); border-radius: 12px 12px 2px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.genie { align-self: flex-start; width: min(38rem, 100%); display: grid; gap: 0.6rem; justify-items: start; }
+.genie-text { font-size: 1.15rem; white-space: pre-line; overflow-wrap: anywhere; }
+.welcome { font-weight: 800; font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.1; text-wrap: balance; }
+
+/* What Genie did: one plain line for each tool call, with the raw call inside */
+.steps { width: 100%; border-left: 2px solid var(--line); }
+.step summary { display: grid; grid-template-columns: 0.75rem 1fr; gap: 0.6rem; align-items: baseline; padding: 0.15rem 0 0.15rem 0.8rem; cursor: pointer; list-style: none; color: var(--ink-soft); }
+.step summary::-webkit-details-marker { display: none; }
+.step summary::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--leaf); }
+.step summary:hover { color: var(--ink); }
+.step b { font-weight: 600; color: var(--ink); }
+.step-running summary::before { background: none; border: 2px solid var(--ink-soft); border-top-color: transparent; animation: turn 0.7s linear infinite; }
+.step-refused summary::before { background: var(--rust); border-radius: 0; }
+.step-refused b { color: var(--rust); }
+.step pre { margin: 0.2rem 0 0.5rem 2.1rem; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 0.95rem; color: var(--ink-soft); }
+.meta { padding-left: 0.8rem; color: var(--ink-soft); font-size: 0.95rem; }
+@keyframes turn { to { rotate: 1turn; } }
+
+/* A slip of the ticket, handed over in the chat */
+.slip { width: min(30rem, 100%); position: relative; padding: 1.4rem 1.2rem 1.3rem; }
+.slip .actions { margin-top: 0.9rem; }
+.stamp { position: absolute; right: 1.1rem; top: 1rem; padding: 0.1rem 0.7rem; border: 3px solid var(--leaf); border-radius: 6px; color: var(--leaf); font-weight: 800; font-size: 1.15rem; rotate: -6deg; animation: stamp 0.22s ease-in both; }
+.stamp-off { border-color: var(--rust); color: var(--rust); }
+@keyframes stamp { from { scale: 1.8; opacity: 0; } to { scale: 1; opacity: 1; } }
+.track { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 1rem; }
+.track li { position: relative; padding-top: 1.1rem; font-size: 0.95rem; line-height: 1.2; color: var(--ink-soft); }
+.track li::before { content: ""; position: absolute; top: 0.25rem; left: 0; right: 0; height: 4px; background: var(--rule); }
+.track li.past, .track li.now { color: var(--ink); }
+.track li.past::before { background: var(--ink); }
+.track li.now { font-weight: 600; }
+.track li.now::before { background: linear-gradient(90deg, var(--ink) 50%, var(--rule) 50%); background-size: 200% 100%; animation: fill 2.4s ease-in-out infinite alternate; }
+.track li.end::before { background: var(--leaf); animation: none; }
+@keyframes fill { from { background-position: 100% 0; } to { background-position: 20% 0; } }
+
+.composer { display: flex; align-items: flex-end; gap: 0.3rem; background: var(--sheet); border: 2px solid var(--ink); border-radius: 10px; padding: 0.35rem; margin-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.composer:focus-within { outline: 3px solid var(--turmeric); }
+.composer textarea { flex: 1; min-width: 0; border: 0; resize: none; padding: 0.45rem 0.6rem; max-height: 9rem; background: none; outline: none; line-height: 1.45; }
+.composer textarea::placeholder { color: var(--ink-soft); opacity: 1; }
+
+/* Profile */
+.profile { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); border: 0; border-radius: 10px; padding: 1.6rem; background: var(--sheet); color: var(--ink); }
+.profile::backdrop { background: #211e6380; }
+.profile form { display: grid; gap: 1.1rem; }
+.profile h2 { font-weight: 800; font-size: 1.7rem; line-height: 1.1; }
+.connect { margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); display: grid; gap: 0.6rem; justify-items: start; }
+.connect h3 { font-weight: 800; font-size: 1.2rem; }
+
+@media (max-width: 860px) {
+  .start { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-top: 0.5rem; }
+  .pitch { padding-top: 0; }
+  .room { display: flex; flex-direction: column-reverse; gap: 0; height: calc(100dvh - 4.2rem); }
+  .talk { flex: 1; }
+  /* On a phone the ticket is a strip above the chat. Tap it to open. */
+  .side { flex: none; max-height: 55dvh; padding-bottom: 0.4rem; }
+  .side .ticket { padding: 1rem 1rem 0.9rem; }
+  .side .ticket:not(.open) :is(.ticket-lines, .ticket-note, .ticket-empty) { display: none; }
+  .side .ticket:not(.open) .ticket-total { padding-top: 0.1rem; }
+  .side .ticket { position: relative; }
+  .side .ticket-place { font-size: 1.2rem; padding-right: 8.5rem; }
+  .side .ticket:has(.ticket-empty) .ticket-place { padding-right: 0; }
+  .composer textarea { padding-inline: 0.4rem 0; }
+  .side .ticket-toggle { position: absolute; top: 0.55rem; right: 0.7rem; }
+  .step pre { margin-left: 0.8rem; }
+}
+@media (min-width: 861px) { .ticket-toggle { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }

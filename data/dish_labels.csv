@@ -1,0 +1,47 @@
+base_name,course,weight,main_ingredient,extra_allergens,breakfast,search_words
+Aloo Paratha,main,heavy,potato,,yes,paratha flatbread
+Bhel Puri,snack,light,puffed rice,,no,chaat
+Butter Chicken,main,heavy,chicken,,no,curry murgh makhani
+Chettinad Chicken,main,heavy,chicken,,no,curry
+Chicken Kathi Roll,main,medium,chicken,,no,wrap frankie
+Chilli Paneer,main,heavy,paneer,,no,indo chinese
+Chocolate Brownie,dessert,heavy,chocolate,,no,cake
+Chole Bhature,main,heavy,chickpea,,no,chana
+Crab Masala,main,heavy,crab,,no,curry seafood
+Dabeli,snack,medium,potato,,no,bun
+Dal Makhani,main,heavy,lentil,,no,daal curry
+Egg Biryani,main,heavy,egg,,no,rice
+Egg Fried Rice,main,medium,egg,,no,rice
+Fish Fry,main,heavy,fish,fish,no,seafood
+Fruit Custard,dessert,light,fruit,,no,pudding
+Grilled Chicken Bowl,main,light,chicken,,no,healthy protein
+Gulab Jamun,dessert,heavy,milk,,no,mithai
+Hyderabadi Chicken Biryani,main,heavy,chicken,,no,rice
+Idli Sambar,main,light,rice,,yes,idly steamed
+Jeera Rice,main,light,rice,,no,cumin plain
+Kadai Paneer,main,heavy,paneer,,no,curry
+Kung Pao Chicken,main,heavy,chicken,,no,indo chinese
+Lemon Rice,main,light,rice,,no,tangy
+Masala Dosa,main,medium,rice,,yes,dosai crepe
+Medu Vada,snack,medium,lentil,,yes,vadai fritter
+Millet Khichdi,main,light,millet,,no,healthy porridge
+Mutton Biryani,main,heavy,mutton,,no,rice lamb
+Mysore Masala Dosa,main,medium,rice,,yes,dosai crepe
+Paneer Biryani,main,heavy,paneer,,no,rice
+Paneer Butter Masala,main,heavy,paneer,,no,curry
+Paneer Tikka Salad,main,light,paneer,,no,healthy
+Pani Puri,snack,light,semolina,,no,golgappa puchka chaat
+Pav Bhaji,main,medium,vegetable,,no,bread
+Peanut Chikki,dessert,light,peanut,,no,brittle mithai
+Prawn Curry,main,heavy,prawn,,no,seafood shrimp
+Quinoa Salad,main,light,quinoa,,no,healthy
+Rasmalai,dessert,heavy,milk,,no,mithai
+Rava Upma,main,light,semolina,,yes,suji
+Rogan Josh,main,heavy,mutton,,no,curry lamb
+Schezwan Fried Rice,main,medium,rice,,no,szechuan
+Sprouts Chaat,snack,light,sprouts,,no,healthy
+Vada Pav,snack,medium,potato,,no,bun
+Veg Dum Biryani,main,heavy,vegetable,,no,rice
+Veg Hakka Noodles,main,medium,noodle,,no,chowmein
+Veg Manchurian,main,heavy,vegetable,,no,indo chinese
+Veg Thali (Coastal),main,heavy,vegetable,,no,platter

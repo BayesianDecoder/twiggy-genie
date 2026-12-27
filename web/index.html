@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#e3e9ed" />
+    <title>Twiggy</title>
+    <meta name="description" content="Tell Genie what you feel like eating. Nothing is ordered until you say yes." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="wordmark" href="/">Twiggy</a>
+      <div class="top-actions">
+        <button type="button" class="plain" id="read-aloud" aria-pressed="false" hidden>Read replies aloud</button>
+        <button type="button" class="plain" id="open-profile" hidden>Profile</button>
+      </div>
+    </header>
+
+    <main id="start" class="start" hidden>
+      <div class="pitch">
+        <h1>Say what you feel like eating. Genie writes the ticket.</h1>
+        <p>Fill in your ticket once. Genie keeps to it on every order, and nothing is ordered until you say yes.</p>
+        <ul class="samples" aria-label="Things you can say">
+          <li>Something spicy under ₹300, here in 30 minutes</li>
+          <li>Bhai, kuch halka chahiye, no peanuts</li>
+          <li>Swap the paneer for something less spicy</li>
+        </ul>
+      </div>
+
+      <form id="start-form" class="ticket ticket-form" novalidate>
+        <div id="start-fields"></div>
+        <div class="actions begin">
+          <button type="button" class="primary" id="guest">Start as a guest</button>
+        </div>
+        <div class="account">
+          <p id="account-line">Or make an account, so Genie remembers your usual.</p>
+          <label class="field">Email <input type="email" id="email" autocomplete="email" /></label>
+          <label class="field">Password <input type="password" id="password" autocomplete="new-password" minlength="8" /></label>
+          <p class="form-error" id="start-error" role="alert" hidden></p>
+          <div class="actions">
+            <button class="second" id="submit-start">Create account</button>
+            <button type="button" class="plain" id="switch-mode">I already have an account</button>
+          </div>
+        </div>
+      </form>
+    </main>
+
+    <main id="room" class="room" hidden>
+      <section class="talk" aria-label="Chat with Genie">
+        <div id="log" class="log" role="log" aria-live="polite"></div>
+        <form id="composer" class="composer">
+          <label class="sr" for="message">Message Genie</label>
+          <textarea id="message" rows="1" maxlength="1000" placeholder="Say what you feel like"></textarea>
+          <button type="button" class="plain" id="voice-language" aria-label="Voice language: English. Tap to change" hidden>EN</button>
+          <button type="button" class="icon" id="mic" aria-pressed="false" aria-label="Speak your order" hidden>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="primary" id="send">Send</button>
+        </form>
+      </section>
+      <aside class="side">
+        <section id="ticket" class="ticket" aria-label="Your ticket" aria-live="polite"></section>
+      </aside>
+    </main>
+
+    <dialog id="profile" class="profile" aria-labelledby="profile-title">
+      <form id="profile-form" method="dialog" novalidate>
+        <h2 id="profile-title">Profile</h2>
+        <p>These apply to every order. Chat can add an allergy, but only this page can remove one.</p>
+        <div id="profile-fields"></div>
+        <p class="form-error" id="profile-error" role="alert" hidden></p>
+        <div class="actions">
+          <button class="primary" id="save-profile">Save profile</button>
+          <button type="button" class="second" id="close-profile">Close</button>
+          <button type="button" class="plain" id="log-out">Log out</button>
+        </div>
+      </form>
+      <section class="connect">
+        <h3>Order from another assistant</h3>
+        <p>Add this address to Claude, Cursor or any app that supports MCP, with a token as the bearer token.</p>
+        <p><code id="mcp-url"></code></p>
+        <button type="button" class="second" id="make-token">Create a token</button>
+        <p id="token-line" hidden>Copy it now. It isn't shown again.<br /><code id="token"></code></p>
+      </section>
+    </dialog>
+
+    <noscript>Twiggy needs JavaScript. The API works without it: see <a href="/docs">the API pages</a>.</noscript>
+  </body>
+</html>
