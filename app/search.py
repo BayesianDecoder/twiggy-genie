@@ -12,11 +12,21 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 from difflib import get_close_matches
+from functools import lru_cache
 
 from . import policy, words
 from .catalog import Item, Place, best_first, catalog, group, travel_minutes
 from .policy import Diner
 from .schemas import SearchResult
+
+
+@lru_cache(maxsize=1)
+def _by_sound() -> dict[str, str]:
+    """Every word on the menu under its phonetic key, so a misheard word can find the real one."""
+    index: dict[str, str] = {}
+    for word in sorted(catalog().vocabulary):
+        index.setdefault(words.sounds_like(word), word)
+    return index
 
 
 @dataclass
@@ -69,9 +79,24 @@ class _Search:
         self.order = best_first(diner, q.sort_by or ask.sort_by or "rating")
 
     def fix_typo(self, word: str) -> str:
-        """So that "biriyani" finds biryani. The change is written in the answer."""
+        """So that "biriyani" finds biryani, and "panner" finds paneer. The change is in the answer.
+
+        Two passes, because a typed word and a misheard word go wrong differently. Typing slips on
+        letters, so compare spellings. Speech recognition slips on sounds, so compare sounds.
+        """
         vocabulary = catalog().vocabulary
-        if word in vocabulary or not (close := get_close_matches(word, vocabulary, n=1, cutoff=0.8)):
+        if word in vocabulary:
+            return word
+        by_sound, sound = _by_sound(), words.sounds_like(word)
+        long_enough = len(sound) >= 4  # two or three sounds collide with half the menu
+        # Sounding exactly alike beats looking a bit alike: "panir" is paneer, not Pani Puri.
+        if long_enough and sound in by_sound:
+            close = [by_sound[sound]]
+        elif close := get_close_matches(word, vocabulary, n=1, cutoff=0.8):
+            pass
+        elif long_enough and (near := get_close_matches(sound, list(by_sound), n=1, cutoff=0.82)):
+            close = [by_sound[near[0]]]
+        if not close:
             return word
         self.notes.append(f"read '{word}' as '{close[0]}'")
         return close[0]

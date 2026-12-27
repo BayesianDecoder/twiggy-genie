@@ -93,6 +93,25 @@ def singular(word: str) -> str:
     return SAME_AS.get(word, word)
 
 
+# Indian dish names are written many ways in Latin letters, and speech recognition guesses at
+# sounds rather than spellings: "panner" for paneer, "medhu vadaa" for medu vada. Folding the
+# spellings that sound alike lets a misheard word find the real dish.
+_SOUNDS: tuple[tuple[str, str], ...] = (
+    ("aa", "a"), ("ee", "i"), ("ii", "i"), ("oo", "u"), ("uu", "u"),
+    ("ph", "f"), ("bh", "b"), ("dh", "d"), ("gh", "g"), ("jh", "j"), ("kh", "k"),
+    ("th", "t"), ("ch", "c"), ("sh", "s"), ("ck", "k"), ("qu", "k"),
+    ("v", "w"), ("z", "j"), ("y", "i"),
+)  # fmt: skip
+
+
+def sounds_like(word: str) -> str:
+    """A rough phonetic key: 'biriyani', 'biryani' and 'briyani' all become the same string."""
+    sound = re.sub(r"[^a-z]", "", word.lower())
+    for written, said in _SOUNDS:
+        sound = sound.replace(written, said)
+    return re.sub(r"(.)\1+", r"\1", sound)  # a doubled letter sounds like a single one
+
+
 def split(text: str) -> list[str]:
     """'Paneer Biryanis' -> ['paneer', 'biryani']"""
     return [singular(word) for word in re.findall(r"[a-z0-9]+", text.lower())]

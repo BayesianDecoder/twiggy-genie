@@ -88,3 +88,47 @@ so the honest answer is that we don't know whether the sentence helps, and we sh
 dishes = 108,000 calls to `policy.dish_problem`, each allowed dish re-checked straight from the raw
 row. **0 violations.** Allowed counts: jain 768, veg 2,032, eggetarian 2,225, nonveg 3,000, and
 `veg + egg` equals `veg` alone, as it must.
+
+## 27 December 2026, after the first model run
+
+**12. Misheard speech, matched by sound instead of by spelling.**
+
+*Expected:* speech recognition gets Indian dish names wrong in a particular way. It hears sounds,
+so it writes "panner" for paneer, "medhu vadaa" for medu vada, "idly sambhar" for idli sambar.
+`fix_typo` compared spellings with `difflib` at a 0.8 cutoff, which is a typist's kind of mistake,
+not a listener's, so those words were thrown away and the search quietly lost them.
+
+*Changed:* `words.sounds_like` folds spellings that sound alike (aa->a, ee->i, dh->d, v->w, doubled
+letters to single) into one key, and `search._by_sound` indexes the whole menu under it. `fix_typo`
+tries the phonetic key first, then spelling, then a fuzzy match on the key.
+
+Sounding exactly alike beats looking a bit alike. With spelling first, "panir" matched Pani Puri at
+0.89; by sound it is paneer exactly. Keys shorter than four sounds are ignored, because two or
+three sounds collide with half the menu.
+
+| Said | Before | After |
+|---|---|---|
+| panir | Pani Puri | Kadai Paneer |
+| gulab jaamun | nothing | Gulab Jamun |
+| chole batura | nothing | Chole Bhature |
+| idly sambhar | nothing | Idli Sambar |
+| medhu vadaa | nothing | Medu Vada |
+| rasmalaai | nothing | Rasmalai |
+| varanu | nothing | nothing, correctly: it is not a dish |
+
+*Measured:* the rules baseline is unchanged at 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0
+unsafe (`evals/results/2026-12-27_2209_rules-after-phonetic.json`). The new path only fires where
+nothing matched before, so nothing that worked could break. Every correction is written into the
+answer ("read 'panir' as 'paneer'"), so a wrong guess is visible rather than silent.
+
+*Why not a fine-tuned model for this.* There is no training data of real misheard Indian dish
+names, so it would learn an invented error distribution. The menu is 46 distinct dishes: a closed
+set that small is a matching problem, not a learning one. And a model can output a dish the menu
+does not have, where matching against the catalogue cannot.
+
+**13. A 429 cost a whole minute of model.** Testing the live site gave "My language model isn't
+available right now" while the key was fine. One chat message is up to 8 model calls, so a free
+tier answers 429 with a retryDelay. `model_patience` is 3 seconds, so a 26-second delay was never
+waited out, and the provider was then benched for a flat 60 seconds. With no Groq key there is no
+second provider, so the turn fell back to the rules brain. The rest now uses the delay the server
+asks for, clamped to 5 to 45 seconds. The evals pause between cases and never hit this.
