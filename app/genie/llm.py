@@ -150,6 +150,30 @@ class Models:
     ) -> AsyncIterator[str | Reply]:
         """Yield pieces of text as they arrive, then one Reply with the tool calls and the usage."""
         self._count_call()
+        for round_ in (1, 2):
+            answered = False
+            async for piece in self._ask_someone(messages, tools, last_step):
+                answered = True
+                yield piece
+            if answered:
+                return
+            if round_ == 2:
+                break
+            # Everyone is resting. Giving up here is what put "my language model isn't available"
+            # on the screen in a fifth of a second, while the only provider left was asking for a
+            # few seconds. Wait for whichever comes back soonest, if it is soon enough.
+            naps = [self._resting.get(p.name, 0) - time.monotonic() for p in self.providers]
+            nap = min((n for n in naps if n > 0), default=0.0)
+            if not 0 < nap <= settings.model_patience:
+                break
+            log.info("every provider is resting; waiting %.1fs for the first one back", nap)
+            await asyncio.sleep(nap)
+        raise NoModel("no provider answered")
+
+    async def _ask_someone(
+        self, messages: list[dict], tools: list[dict], last_step: bool
+    ) -> AsyncIterator[str | Reply]:
+        """One pass over the providers that are not resting. Yields nothing if they all are."""
         for provider in self.providers:
             if self._resting.get(provider.name, 0) > time.monotonic():
                 continue
@@ -178,7 +202,7 @@ class Models:
                     rest = min(max(getattr(e, "retry_after", 0) or 20, 5), 45) if temporary else 600
                     self._resting[provider.name] = time.monotonic() + rest
                     break
-        raise NoModel("no provider answered")
+        # Ends quietly. think() decides whether to wait for one of them and try again.
 
     def _count_call(self) -> None:
         today = time.strftime("%Y-%m-%d")

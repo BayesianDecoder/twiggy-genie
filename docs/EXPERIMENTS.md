@@ -251,3 +251,36 @@ to the next provider without sleeping.
 (`evals/results/2026-12-27_2354_patience.json`). 282 tests pass, 2 new. The model set still cannot
 be re-run: the Gemini daily quota is spent, which is why the site is on Groq and why this surfaced
 tonight at all.
+
+**18. Giving up in a fifth of a second.** Entry 17 raised the patience, deployed it, and the burst
+test got *worse*: 4 of 6 messages fell back, and the four took 0.2 to 0.8 seconds — too fast to
+have asked anything. Waiting longer per call does not help when the provider is benched, because a
+benched provider is skipped without being tried at all. One message waited 20 seconds and was
+answered; the rest arrived while Groq was resting and were refused instantly.
+
+So the loop asked the providers that were awake, found none, and raised. Nobody was served by
+that: the only provider left was asking for a few seconds, and the user got a sentence saying
+there was no language model, which takes longer to read. `think()` now makes a second pass — if
+every provider is resting, it waits for whichever returns soonest, but only when that is within
+the same patience. A provider resting ten minutes on a spent daily quota still gets no wait.
+
+Splitting the provider loop out into `_ask_someone()` left its old `raise NoModel` at the end of
+it, so the exception escaped before the new waiting code could run, and the first test failed with
+exactly the symptom being fixed. Worth keeping as a note: the test caught it, and the fix was to
+let that function end quietly and leave the decision to `think()`.
+
+The first test for this also failed for an honest reason — it mocked `asyncio.sleep` without
+moving the clock, so the provider was still resting on the second pass. A fake sleep that does not
+advance time cannot test waiting. It advances a fake `monotonic` now.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-28_0007_wait-for-the-only-provider.json`). 284 tests pass, 2 new.
+
+*What this does not fix.* The cause underneath is capacity. Tool specs are about 1,250 tokens and
+the system prompt about 670, so roughly 1,900 tokens before anything is said — but a failing turn
+reported 4,710 in, so the rest is context and chat history, mostly tool results appended and
+resent on every later call in the same turn. Trimming what a tool result puts back into the
+history is the real fix, and it changes what the model sees, so it needs the model set to measure
+and the Gemini daily quota to reset first. (An earlier note here said the tool specs were 4,713
+tokens. That was the raw `tools/list` reply, which carries output schemas and `place_order`. The
+loop sends neither.)

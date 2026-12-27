@@ -553,3 +553,39 @@ async def test_a_provider_that_asks_for_too_long_is_still_benched(monkeypatch):
 
     assert (await collect(fake(answer, "one", "two")))[1].provider == "two"
     assert slept == [], "an hour-long wait must not be waited out"
+
+
+async def test_a_resting_provider_is_waited_for_when_it_is_the_only_one_left(monkeypatch):
+    """The live symptom was a reply in a fifth of a second saying there was no language model,
+    while the one provider left was asking for five seconds. Nobody is served by that."""
+    now, slept = [1000.0], []
+
+    async def sleep(seconds):  # a sleep that moves the clock, so resting can actually end
+        slept.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(llm.asyncio, "sleep", sleep)
+    monkeypatch.setattr(llm.time, "monotonic", lambda: now[0])
+    good = sse({"choices": [{"delta": {"content": "hi"}}]})
+    models = fake(lambda r: httpx.Response(200, content=good), "only")
+
+    models._resting["only"] = now[0] + 5  # asking for five seconds, and it is the only provider
+    assert (await collect(models))[1].text == "hi"
+    assert slept == [5], "it should wait out a short rest rather than give up at once"
+
+
+async def test_a_long_rest_is_not_waited_out(monkeypatch):
+    """Patience has a limit: a provider resting for ten minutes must not hold up the turn."""
+    now, slept = [1000.0], []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(llm.asyncio, "sleep", sleep)
+    monkeypatch.setattr(llm.time, "monotonic", lambda: now[0])
+    models = fake(lambda r: httpx.Response(200, content=sse({"choices": [{"delta": {"content": "hi"}}]})), "only")
+    models._resting["only"] = now[0] + 600
+    with pytest.raises(NoModel):
+        await collect(models)
+    assert slept == []
