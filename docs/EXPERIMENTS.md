@@ -310,3 +310,23 @@ Two fixes, both small:
 having called tools but written no sentence, which lands on "I couldn't finish that". Neither
 happened on Gemini. Both are model behaviour on the fallback provider, so both want the model set
 to measure, and the Gemini quota has to reset first.
+
+**20. A model that answers with nothing.** With entry 19 live, the scary sentence was gone — two
+turns in a burst of six lost the model part way and finished correctly in silence, which is what
+should happen. Two others still ended on "I couldn't finish that", one of them after 1.3 seconds
+with no offline event at all, on a request as plain as "kadai paneer".
+
+The loop had `if not reply.tool_calls: break`. That is right when the model has written a sentence
+and is done, and wrong when it has written nothing: `gpt-oss-120b` sometimes returns no text and
+no tool call. One empty answer ended the turn. It now asks again, up to twice, and only then gives
+up — bounded, because spending eight calls on a model with nothing to say helps nobody.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-28_0030_ask-again.json`). 287 tests pass, 2 new, one of which asserts the
+asking stops.
+
+Entries 17 to 20 are all the same bug report — "no language model" on a live page — and all four
+had different causes: patience too short to honour a retry hint, a benched provider skipped
+without being tried, a sentence said before the turn had finished, and a model returning nothing.
+The first fix alone made the burst test worse. Fixing what is measured rather than what is guessed
+is the whole reason this file exists.

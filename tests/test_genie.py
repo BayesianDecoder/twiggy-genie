@@ -610,3 +610,23 @@ def test_losing_the_model_quietly_is_not_announced_over_a_working_order(chat, mo
     assert any(e["type"] == "offline" for e in events), "the page is still told"
     assert "isn't available" not in said, f"should not be announced over a good order: {said!r}"
     assert "Masala Dosa" in said and "Shall I place it?" in said
+
+
+def test_a_model_that_answers_with_nothing_is_asked_again(chat, script):
+    """gpt-oss-120b sometimes returns no sentence and no tool call. Giving up on the first one put
+    "I couldn't finish that" under a request as plain as "kadai paneer"."""
+    brain = script("", "", [("search_restaurants", {"query": "masala dosa"})], "Masala dosa it is.")
+    events = chat().say("masala dosa")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    assert len(brain.heard) >= 3, "it should have asked again rather than stopping at the first"
+    assert tools_used(events) == ["search_restaurants"], "the third answer is the one that counts"
+    assert "couldn't finish" not in said and "Masala dosa it is." in said
+
+
+def test_a_model_that_keeps_saying_nothing_is_not_asked_for_ever(chat, script):
+    """Asking again is worth one or two tries, not a whole turn of them."""
+    brain = script(*[""] * 8)
+    events = chat().say("masala dosa")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    assert "couldn't finish" in said
+    assert len(brain.heard) <= 4, f"should stop asking, asked {len(brain.heard)} times"

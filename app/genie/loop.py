@@ -330,6 +330,7 @@ class Turn:
             *self.history,
             {"role": "user", "content": prompts.render(self.context)},
         ]
+        said_nothing = 0
         for step in range(1, settings.agent_max_steps + 1):
             reply = Reply()
             try:
@@ -347,7 +348,13 @@ class Turn:
                 continue
             await self._count(reply)
             if not reply.tool_calls:
-                break
+                # Some models answer with nothing at all: no sentence and no tool call. Breaking
+                # here is what puts "I couldn't finish that" under a request as plain as "kadai
+                # paneer". Ask once more before believing it, but don't spend the whole turn on it.
+                said_nothing += not self.said.strip()
+                if self.said.strip() or said_nothing > 2:
+                    break
+                continue
             messages.append(reply.as_message())
             if self.said and not self.said.endswith((" ", "\n")):
                 yield self._text("\n")
