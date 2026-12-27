@@ -163,11 +163,10 @@ legend { font-weight: 600; padding: 0; }
 .track li { position: relative; padding-top: 1.1rem; font-size: 0.95rem; line-height: 1.2; color: var(--ink-soft); }
 .track li::before { content: ""; position: absolute; top: 0.25rem; left: 0; right: 0; height: 4px; background: var(--rule); }
 .track li.past, .track li.now { color: var(--ink); }
-.track li.past::before { background: var(--ink); }
+.track li.past::before { background: var(--leaf); }
 .track li.now { font-weight: 600; }
-.track li.now::before { background: linear-gradient(90deg, var(--ink) 50%, var(--rule) 50%); background-size: 200% 100%; animation: fill 2.4s ease-in-out infinite alternate; }
+.track li.now::before { background: linear-gradient(90deg, var(--leaf) 60%, var(--rule) 60%); }
 .track li.end::before { background: var(--leaf); animation: none; }
-@keyframes fill { from { background-position: 100% 0; } to { background-position: 20% 0; } }
 
 .composer { display: flex; align-items: flex-end; gap: 0.3rem; background: var(--sheet); border: 2px solid var(--ink); border-radius: 10px; padding: 0.35rem; margin-bottom: max(1rem, env(safe-area-inset-bottom)); }
 .composer:focus-within { outline: 3px solid var(--turmeric); }

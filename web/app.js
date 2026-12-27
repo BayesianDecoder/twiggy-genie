@@ -413,7 +413,7 @@ if (Recognition) {
   $("mic").onclick = () => {
     if (recognition) return recognition.stop();
     stopSpeaking();
-    recognition = Object.assign(new Recognition(), { lang: voiceLanguage, interimResults: true });
+    recognition = Object.assign(new Recognition(), { lang: voiceLanguage, interimResults: true, continuous: true });
     let heard = "";
     recognition.onresult = (e) => { heard = [...e.results].map((r) => r[0].transcript).join(""); $("message").value = heard; grow(); };
     recognition.onerror = (e) => { if (e.error === "not-allowed") addGenie().say("The microphone is blocked. Allow it in your browser's site settings, or type instead."); };
