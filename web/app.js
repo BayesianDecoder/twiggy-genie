@@ -410,8 +410,10 @@ if (Recognition) {
     $("voice-language").textContent = hindi ? "हिं" : "EN";
     $("voice-language").setAttribute("aria-label", `Voice language: ${hindi ? "Hindi" : "English"}. Tap to change`);
   };
-  $("mic").onclick = () => {
-    if (recognition) return recognition.stop();
+  // Hold the button to speak, let go to send. continuous:true keeps a pause in the middle of a
+  // sentence from ending the turn, which is what cut "hey so... order a dosa" down to "Hey so".
+  const listen = () => {
+    if (recognition) return;
     stopSpeaking();
     recognition = Object.assign(new Recognition(), { lang: voiceLanguage, interimResults: true, continuous: true });
     let heard = "";
@@ -423,8 +425,17 @@ if (Recognition) {
       if (heard.trim()) { $("message").value = ""; grow(); spokenLast = true; send(heard); }
     };
     $("mic").setAttribute("aria-pressed", "true");
-    recognition.start();
+    try { recognition.start(); } catch { recognition = null; }
   };
+  const done = () => { if (recognition) recognition.stop(); };
+
+  $("mic").onpointerdown = (e) => { e.preventDefault(); listen(); };
+  $("mic").onpointerup = done;
+  $("mic").onpointerleave = done;
+  $("mic").onpointercancel = done;
+  // A button is reachable by keyboard too: hold the key, let go to send.
+  $("mic").onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); listen(); } };
+  $("mic").onkeyup = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); done(); } };
 }
 
 function speak(text) {
