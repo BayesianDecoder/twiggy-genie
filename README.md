@@ -185,38 +185,3 @@ scored worse, 64 to 63, and without a run nobody would have known.
 Neon. The menu reloads itself, but accounts and orders start from zero. Everything outside `db.py`
 can be changed and redeployed freely, and the live URL never changes.
 
-## Rules this project keeps
-
-These are design decisions, not style preferences. Each one is held up by a test.
-
-- **The model proposes, code decides.** No safety rule lives in the prompt, and the model is never
-  given `place_order`. A model that ignores the entire prompt still cannot break a diet or order
-  anything.
-- **`orders.place()` is the only thing that creates an order.**
-- **No tool and no prompt returns a restaurant description.** Eight of them in the dataset contain
-  prompt injections. `tests/test_injection.py` is what keeps that true.
-- **Chat can only tighten a rule.** Loosening one belongs to the profile page, never a sentence.
-- **`evals/graders.py` shares no code with `app/`.** A grader that imported the app would be
-  marking its own homework.
-- **The dataset's ids, the tool names and `POST /api/eval/token` stay as they are**, because the
-  contest's hidden tests use them.
-- **No number is written down that didn't come from a run.**
-- **Plain Python, no new framework.** Every line here is meant to be explainable.
-
-
-
-## Known limits
-
-- One server process. The chat locks and rate limits live in memory, so a second process would need Redis.
-- There are no database migrations. After changing a table in `app/db.py`, point `DATABASE_URL` at an empty database. The menu loads itself again, but accounts and orders start from zero.
-- Delivery time is cooking time plus straight-line distance at 25 km/h. There is no real address lookup: a new account starts at the city's average location, and the profile page can use the browser's location.
-- The menu data has no onion, garlic or mushroom field. For such an allergy, Genie checks dish names, says that it can't be sure, and asks for a second yes.
-- Hindi is read by swapping a closed set of about thirty words for ones the code knows, and by
-  writing Devanagari in Latin letters. A dish it has never seen, written in Devanagari, may still
-  be missed: `प्रॉन करी` only works because "prawn" and "curry" are in that list.
-- Asked to *show* a dish rather than order one, Genie adds the best match and previews it instead
-  of listing a few. That is deliberate — the preview is where people change their mind — but it is
-  the thing most people notice first.
-- An outside assistant could call `place_order` twice without asking its user again. The server forces two separate steps, but only Genie's own yes gate proves that a person answered.
-
-More: [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and why, [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md) for what was built and tested.
