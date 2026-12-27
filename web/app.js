@@ -403,17 +403,26 @@ let voiceLanguage = "en-IN";
 let recognition = null;
 
 if (Recognition) {
-  $("mic").hidden = $("voice-language").hidden = $("mic-hint").hidden = false;
-  $("voice-language").onclick = () => {
-    const hindi = voiceLanguage === "en-IN";
-    voiceLanguage = hindi ? "hi-IN" : "en-IN";
-    $("voice-language").textContent = hindi ? "हिं" : "EN";
-    $("voice-language").setAttribute("aria-label", `Voice language: ${hindi ? "Hindi" : "English"}. Tap to change`);
-  };
-  const sheet = (on) => { $("listening").hidden = !on; $("listening").setAttribute("aria-hidden", String(!on)); };
+  $("mic").hidden = $("mic-hint").hidden = false;
 
-  // Hold the button to speak, let go to send. continuous:true keeps a pause in the middle of a
-  // sentence from ending the turn, which is what cut "hey so... order a dosa" down to "Hey so".
+  const sheet = (on) => { $("listening").hidden = !on; $("listening").setAttribute("aria-hidden", String(!on)); };
+  const step = (picking) => { $("voice-pick").hidden = !picking; $("voice-hold").hidden = picking; };
+  const close = () => { if (recognition) recognition.stop(); sheet(false); };
+
+  // Tap the mic: the sheet asks which language, because SpeechRecognition needs a BCP-47 tag and
+  // has no way of working it out for itself. Then hold the big mic, and let go to send.
+  $("mic").onclick = () => { step(true); sheet(true); };
+  $("voice-close").onclick = close;
+  for (const button of document.querySelectorAll("#voice-pick [data-lang]")) {
+    button.onclick = () => {
+      voiceLanguage = button.dataset.lang;
+      $("listening-text").textContent = "Hold the mic to speak";
+      step(false);
+    };
+  }
+
+  // continuous:true keeps a pause in the middle of a sentence from ending the turn, which is what
+  // cut "hey so... order a dosa" down to "Hey so".
   const listen = () => {
     if (recognition) return;
     stopSpeaking();
@@ -431,28 +440,28 @@ if (Recognition) {
     };
     recognition.onend = () => {
       recognition = null;
-      $("mic").setAttribute("aria-pressed", "false");
+      $("hold-mic").setAttribute("aria-pressed", "false");
       sheet(false);
       if (heard.trim()) { $("message").value = ""; grow(); spokenLast = true; send(heard); }
     };
-    $("mic").setAttribute("aria-pressed", "true");
+    $("hold-mic").setAttribute("aria-pressed", "true");
     try {
       recognition.start();
       $("listening-text").textContent = "Listening\u2026";
-      sheet(true);
     } catch { recognition = null; sheet(false); }
   };
   const done = () => { if (recognition) recognition.stop(); };
 
-  $("mic").onpointerdown = (e) => { e.preventDefault(); listen(); };
-  $("mic").onpointercancel = done;
+  $("hold-mic").onpointerdown = (e) => { e.preventDefault(); listen(); };
+  $("hold-mic").onpointercancel = done;
   // On the window, not the button: a finger lifted anywhere, or the tab losing focus, must still
-  // close the sheet. A sheet that stayed open would cover the whole page.
+  // end the turn. A sheet left open would cover the whole page.
   addEventListener("pointerup", done);
   addEventListener("blur", done);
-  // A button is reachable by keyboard too: hold the key, let go to send.
-  $("mic").onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); listen(); } };
-  $("mic").onkeyup = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); done(); } };
+  // Reachable by keyboard: hold the key, let go to send. Escape closes the sheet.
+  $("hold-mic").onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); listen(); } };
+  $("hold-mic").onkeyup = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); done(); } };
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("listening").hidden) close(); });
 }
 
 function speak(text) {
