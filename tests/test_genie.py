@@ -589,3 +589,24 @@ async def test_a_long_rest_is_not_waited_out(monkeypatch):
     with pytest.raises(NoModel):
         await collect(models)
     assert slept == []
+
+
+def test_losing_the_model_quietly_is_not_announced_over_a_working_order(chat, monkeypatch):
+    """The live site put "My language model isn't available right now" in the middle of a correct
+    preview, because the sentence was said the moment a call failed rather than at the end, when
+    it is known whether rules.py managed without it. The page still gets the offline event."""
+
+    class Down:
+        providers, name = [True], "down"
+
+        async def think(self, messages, tools, last_step=False):
+            raise NoModel("down")
+            yield
+
+    monkeypatch.setattr(loop, "models", Down())
+    events = chat().say("masala dosa")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    assert events[-1]["kind"] == "preview", "rules.py should still finish the order"
+    assert any(e["type"] == "offline" for e in events), "the page is still told"
+    assert "isn't available" not in said, f"should not be announced over a good order: {said!r}"
+    assert "Masala Dosa" in said and "Shall I place it?" in said

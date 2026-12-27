@@ -199,7 +199,9 @@ class Models:
                     # Out of quota, or a wrong key: leave it alone for a while and use the next one.
                     # A 429 says when to come back, so believe it instead of guessing a flat minute:
                     # a free tier asking for 8 seconds should not cost the next minute of chat.
-                    rest = min(max(getattr(e, "retry_after", 0) or 20, 5), 45) if temporary else 600
+                    # When it says how long, believe it. When it doesn't, guess short: guessing
+                    # long costs the user a turn, guessing short costs one more failed call.
+                    rest = min(max(getattr(e, "retry_after", 0) or 10, 5), 45) if temporary else 600
                     self._resting[provider.name] = time.monotonic() + rest
                     break
         # Ends quietly. think() decides whether to wait for one of them and try again.

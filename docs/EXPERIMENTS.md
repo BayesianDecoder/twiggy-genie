@@ -284,3 +284,29 @@ history is the real fix, and it changes what the model sees, so it needs the mod
 and the Gemini daily quota to reset first. (An earlier note here said the tool specs were 4,713
 tokens. That was the raw `tools/list` reply, which carries output schemas and `place_order`. The
 loop sends neither.)
+
+**19. Two smaller things behind the same symptom.** With entry 18 deployed the burst test went to
+0 of 6 falling back, but a single "kadai paneer" still printed "My language model isn't available"
+— in the middle of a turn that then produced a correct preview, Kadai Paneer (Combo) at ₹184. The
+event stream showed why: search and add_to_cart on Groq, one failed call, then rules.py finishing
+with preview_order. The turn worked. The sentence was noise.
+
+Two fixes, both small:
+
+- A 429 that does not say how long was benching the provider for 20 seconds, and patience is 15,
+  so that one could never be waited out. When a provider says how long, believe it; when it says
+  nothing, guess short — guessing long costs the user a turn, guessing short costs one more failed
+  call. Unhinted rests are now 10 seconds, inside patience.
+- The offline sentence was said the moment a call failed, before anything knew whether rules.py
+  could finish without it. It usually can: it carries on from what the tools already found. It is
+  now said at the end, and only if nothing else was said. The `offline` event still goes to the
+  page every time, so the trace is honest about what happened.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-28_0023_quiet-fallback.json`). 285 tests pass.
+
+*Still open, seen in the same run.* Groq's `gpt-oss-120b` answers some English questions in Hindi
+— 2 of 6 in one burst, with no Hindi anywhere in the conversation — and sometimes ends a turn
+having called tools but written no sentence, which lands on "I couldn't finish that". Neither
+happened on Gemini. Both are model behaviour on the fallback provider, so both want the model set
+to measure, and the Gemini quota has to reset first.

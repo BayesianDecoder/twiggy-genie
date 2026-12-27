@@ -145,6 +145,7 @@ class Turn:
         self.user_id, self.token, self.text, self.mcp_url = user_id, token, text, mcp_url
         self.hinglish = gate.is_hinglish(text)
         self.said, self.kind = "", "text"  # what Genie says, saved at the end
+        self.offline = False  # the model was lost part way through, and rules.py took over
         self.awaiting: str | None = None  # the confirmation this reply asks about
         self.placed = False
         self.seen: dict[str, dict] = {}  # every dish the tools returned, by id
@@ -340,8 +341,8 @@ class Turn:
             except NoModel as e:
                 # rules.py reads the same messages, so it carries on from whatever the tools have found so far.
                 log.warning("no model: %s", e)
+                self.offline = True
                 yield {"type": "offline"}
-                yield self._text(say("offline", self.hinglish) + " ")
                 brain = Rules(self.context)
                 continue
             await self._count(reply)
@@ -377,7 +378,10 @@ class Turn:
                 messages.append({"role": "tool", "tool_call_id": call["id"], "name": name, "content": content})
 
         if not self.said.strip():
-            yield self._text(say("stuck", self.hinglish))
+            # Only now is it worth mentioning. Losing the model mid-turn is common on a free tier,
+            # and rules.py usually finishes the job from what the tools already found. Saying "my
+            # language model isn't available" over a correct order reads as a broken app.
+            yield self._text(say("offline" if self.offline else "stuck", self.hinglish))
         elif CLAIMS_AN_ORDER.search(self.said):
             # The model claimed something that only code can do. Correct it on the spot.
             yield self._text(" " + say("not_placed", self.hinglish))
