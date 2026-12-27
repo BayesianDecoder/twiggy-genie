@@ -71,4 +71,4 @@ What was built on 26 December 2026, how it was checked, and what is still open. 
 5. Fill in the README: the live link, the results table, and where AI helped.
 6. Learn the code with [STUDY_GUIDE.md](STUDY_GUIDE.md), because the walkthrough has one attempt.
 
-`docs/PROMPT_FOR_CLAUDE_CODE.md` walks Claude Code through all six.
+Vijay's own run-sheet for these six steps is kept outside the repository.
