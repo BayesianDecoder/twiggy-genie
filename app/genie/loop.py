@@ -146,6 +146,7 @@ class Turn:
         self.hinglish = gate.is_hinglish(text)
         self.said, self.kind = "", "text"  # what Genie says, saved at the end
         self.offline = False  # the model was lost part way through, and rules.py took over
+        self.filled = False  # something went into the cart this turn, so it owes the user a ticket
         self.awaiting: str | None = None  # the confirmation this reply asks about
         self.placed = False
         self.seen: dict[str, dict] = {}  # every dish the tools returned, by id
@@ -379,10 +380,21 @@ class Turn:
                             yield event
                     if self.awaiting:
                         return  # a preview is on the screen, so the turn is the user's
+                    self.filled = self.filled or (ok and name in ("add_to_cart", "update_cart_item"))
                     self._remember(name, ok, result)
                 failed = not ok
                 content = json.dumps(result, ensure_ascii=False)
                 messages.append({"role": "tool", "tool_call_id": call["id"], "name": name, "content": content})
+
+        if self.filled and not self.awaiting:
+            # The model put something in the cart and then stopped without asking for a yes. The
+            # user is left with a full cart and "I couldn't finish that", which is both wrong and
+            # alarming. The ticket is the turn's whole point, so code finishes it: preview_order
+            # orders nothing, it only shows what is there and waits.
+            async for event in self._preview({}):
+                yield event
+            if self.awaiting:
+                return
 
         if not self.said.strip():
             # Only now is it worth mentioning. Losing the model mid-turn is common on a free tier,

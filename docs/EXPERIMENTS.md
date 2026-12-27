@@ -330,3 +330,23 @@ had different causes: patience too short to honour a retry hint, a benched provi
 without being tried, a sentence said before the turn had finished, and a model returning nothing.
 The first fix alone made the burst test worse. Fixing what is measured rather than what is guessed
 is the whole reason this file exists.
+
+**21. A full cart and "I couldn't finish that".** The event stream for "kadai paneer" told the
+real story at last: `search_restaurants` worked, `add_to_cart` worked — Kadai Paneer (Combo) at
+₹184 was really in the cart — and then the model stopped, two calls in, without `preview_order`.
+The user was told the turn had failed while holding a cart with the dish in it. Worse than noise:
+wrong, and the kind of thing that makes someone order the same dish twice.
+
+Entry 20 asked an empty model to try again, which is a fix aimed at the model. This one does not
+need the model to cooperate: if a turn put something in the cart and ended without asking for a
+yes, code calls `preview_order` itself. `preview_order` orders nothing — it shows what is there
+and waits for a yes — so there is no new risk, and the yes gate is unchanged. The prompt already
+says to search, add and preview in one turn; this makes the last step true whether or not the
+model obeys.
+
+That is the same reasoning as everything else here. The preview is the turn's whole point, so it
+should not depend on a model remembering to ask for it.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-28_0038_always-a-ticket.json`). 289 tests pass, 2 new: a cart with
+something in it always gets a ticket, and an empty one never does.

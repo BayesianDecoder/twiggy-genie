@@ -630,3 +630,23 @@ def test_a_model_that_keeps_saying_nothing_is_not_asked_for_ever(chat, script):
     said = "".join(e.get("text", "") for e in events if e["type"] == "text")
     assert "couldn't finish" in said
     assert len(brain.heard) <= 4, f"should stop asking, asked {len(brain.heard)} times"
+
+
+def test_a_full_cart_always_gets_a_ticket(chat, script):
+    """Live, gpt-oss-120b searched, added Kadai Paneer to the cart, then stopped. The user was
+    told "I couldn't finish that" while the cart held the dish. The ticket is the turn's point."""
+    script([("search_restaurants", {"query": "masala dosa"})], [("add_to_cart", {"dish_id": "D2118"})], "")
+    genie = chat()
+    events = genie.say("masala dosa")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    assert "preview_order" in tools_used(events), "code should finish the ticket itself"
+    assert events[-1]["kind"] == "preview" and "couldn't finish" not in said
+    assert "Shall I place it?" in said and genie.orders() == [], "shown, not ordered"
+
+
+def test_an_empty_cart_is_not_given_a_ticket(chat, script):
+    """Only a cart with something in it owes the user a ticket."""
+    script([("search_restaurants", {"query": "masala dosa"})], "Nothing fits that, sorry.")
+    events = chat().say("masala dosa")
+    assert tools_used(events) == ["search_restaurants"], "nothing was added, so nothing to show"
+    assert events[-1]["kind"] != "preview"
