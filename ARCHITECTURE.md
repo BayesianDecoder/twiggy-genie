@@ -99,6 +99,31 @@ Two requests that race with one id can't both win. A row lock on the cart lets o
 - Tokens and passwords are stored only as hashes.
 - An order copies the name and price of each dish, so an old order never changes.
 
+### The tables
+
+Fourteen tables in four groups. The same SQLAlchemy models build SQLite locally and Postgres in
+production. There are no migrations: a changed table needs an empty database.
+
+| Group | Tables | What matters |
+|---|---|---|
+| Catalogue | `restaurants`, `dishes`, `dish_labels`, `restaurant_text` | Loaded from the dataset at first start. The descriptions live in `restaurant_text`, a table **no tool reads**, because eight of them contain instructions aimed at the agent |
+| People | `users`, `tokens` | A user carries diet, allergens, city, address, latitude, longitude and an optional budget. Passwords and tokens are stored only as hashes, so a leaked database leaks no working token |
+| Ordering | `carts`, `cart_items`, `confirmations`, `orders`, `order_items` | One cart per user, one restaurant per cart |
+| Conversation | `chat_messages`, `chat_state`, `events` | The chat lives in the database, so a restart loses nothing |
+
+Three columns carry most of the safety design:
+
+- **`carts.version`** goes up on every change, and a confirmation records the version it was made
+  from. Change the cart and the confirmation is dead, so the order you agreed to is the order placed.
+- **`orders.confirmation_id` is `unique`**, so the database itself refuses a second order from one
+  confirmation. Two requests racing with the same id cannot both win, even if the row lock fails.
+- **`order_items` copies the name and price** of each dish, so an old order never changes when a
+  menu does.
+
+`confirmations` also stores `reasons` and `approvals`: why one yes was not enough, and how many
+have been given. That is what makes the second approval a fact in the database rather than
+something the model has to remember.
+
 ## When things fail
 
 | What fails | What happens |
