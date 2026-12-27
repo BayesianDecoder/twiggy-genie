@@ -304,7 +304,17 @@ class Turn:
                 preview = event["result"]
                 self.awaiting, self.kind = preview["confirmation_id"], "preview"
                 if not self.said.strip():
-                    yield self._text(say("found", self.hinglish, restaurant=preview["cart"]["restaurant_name"]) + " ")
+                    # The model wrote no sentence of its own, so say what is in the cart rather
+                    # than only where it came from. Every word here comes from the preview.
+                    cart = preview["cart"]
+                    found = say(
+                        "found",
+                        self.hinglish,
+                        items=item_list(cart["items"]),
+                        restaurant=cart["restaurant_name"],
+                        total=cart["total"],
+                    )
+                    yield self._text(found + " ")
                 yield {"type": "preview", "preview": preview}
                 yield self._text(("" if self.said.endswith((" ", "\n")) else " ") + say("confirm", self.hinglish))
             else:

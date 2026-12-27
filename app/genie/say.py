@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 _TEXT = {
-    "found": ("Here's your order from {restaurant}.", "Yeh raha aapka order, {restaurant} se."),
+    "found": (
+        "Here's {items} from {restaurant}, ₹{total:,} in all.",
+        "Yeh raha {items}, {restaurant} se, total ₹{total:,}.",
+    ),
     "confirm": ("Shall I place it? Say yes to confirm.", "Order kar dein? Confirm karne ke liye 'haan' boliye."),
     "second": (
         "Nothing is ordered yet. {reasons} Say yes again if you still want it.",

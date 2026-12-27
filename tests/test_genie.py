@@ -500,3 +500,19 @@ async def test_the_daily_ceiling(monkeypatch):
     await collect(models)
     with pytest.raises(NoModel):
         await collect(models)
+
+
+def test_a_preview_with_no_sentence_still_names_the_dish(chat, script):
+    """When the model calls preview_order and writes nothing, code writes the sentence. Saying
+    only where the food came from left the user to read the card for what they were buying."""
+    script(
+        [("search_restaurants", {"query": "masala dosa"})],
+        [("add_to_cart", {"dish_id": "D2118"})],
+        [("preview_order", {})],
+    )
+    genie = chat()
+    events = genie.say("masala dosa")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    total = next(e["preview"]["cart"]["total"] for e in events if e["type"] == "preview")
+    assert "Masala Dosa" in said and f"₹{total:,}" in said
+    assert said.endswith("Shall I place it? Say yes to confirm.")

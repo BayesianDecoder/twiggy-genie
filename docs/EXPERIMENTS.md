@@ -174,3 +174,23 @@ is narrow and worth saying plainly: the loose consonant match is gated on the re
 ASCII, and every case in the dataset is ASCII, so that gate cannot have fired on any of them. The
 shorter exact-sound guard is not gated, and the rules run over those same 67 cases shows it
 changing nothing. The model set should be re-run tomorrow before the number is quoted again.
+
+**15. The sentence code writes when the model writes none.** `preview_order` ends a turn, and when
+the model called it without writing anything, `say("found")` said only "Here's your order from
+Urban Junction 109. Shall I place it?" — the restaurant, never the food. On the page a card shows
+the items, so it reads as thin rather than wrong; spoken aloud, or in the rules brain where it is
+the only sentence there is, the user is asked to confirm a purchase without being told what it is.
+It now names the items and the total, both taken from the preview: "Here's 1 × Masala Dosa (Large),
+2 × Gulab Jamun from Sweet Corner 85, ₹1,240 in all."
+
+The first version read `preview["total"]`, which does not exist — the total sits on `preview.cart`
+— and every test still passed, because nothing covered the branch. A test covers it now: a scripted
+model that previews and says nothing must produce a sentence with the dish and the total in it.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-27_2301_say-the-dish.json`), `evals.compare` reports Broke 0, Fixed 0.
+265 tests pass. Not fixed, and not a code problem: asked to "show me the cheapest chicken dish",
+the model adds it to the cart and previews instead of listing a few to choose from. That is the
+"one option again and again" complaint, and it lives in the prompt. Entry 9 is why it is not being
+changed blind at this hour: the last unmeasured prompt edit cost a point, and the model set cannot
+be run until the Gemini quota resets.
