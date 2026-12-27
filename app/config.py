@@ -53,7 +53,12 @@ class Settings:
     # Ceilings on what one message, and one day, can spend on the model.
     agent_max_steps: int = 8
     max_output_tokens: int = 2000
-    model_patience: int = 3  # seconds to keep retrying one provider. A person is waiting; an eval run is not
+    # Seconds to wait out one provider's own "come back in N". A free tier limits tokens a minute,
+    # and one chat message is several calls of a few thousand tokens, so being asked to wait five
+    # or ten seconds is ordinary. Waiting is better than what the user sees otherwise: the turn
+    # falls back to rules and says the language model isn't available, which takes longer to read
+    # than the wait would have taken. A provider asking for longer than this is still benched.
+    model_patience: int = 15
     model_calls_per_day: int = field(default_factory=lambda: int(os.getenv("MODEL_CALLS_PER_DAY", "2000")))
 
     # Speech to text. Empty means the browser does it, which on Chrome is Google's recogniser: it

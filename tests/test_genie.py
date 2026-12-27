@@ -516,3 +516,40 @@ def test_a_preview_with_no_sentence_still_names_the_dish(chat, script):
     total = next(e["preview"]["cart"]["total"] for e in events if e["type"] == "preview")
     assert "Masala Dosa" in said and f"₹{total:,}" in said
     assert said.endswith("Shall I place it? Say yes to confirm.")
+
+
+async def test_the_shipped_patience_waits_out_an_ordinary_free_tier_limit(monkeypatch):
+    """The live site said "my language model isn't available" while the model was working. A free
+    tier limits tokens a minute, one message is several calls of a few thousand tokens, and Groq
+    answered 429 with "come back in 7s". Patience was 3, so instead of waiting seven seconds the
+    turn gave up. This asserts the shipped default, not a value the test chose."""
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(llm.asyncio, "sleep", sleep)
+    replies = [httpx.Response(429, text='{"error": {"code": 429, "retryDelay": "7s"}}')]
+    good = httpx.Response(200, content=sse({"choices": [{"delta": {"content": "hi"}}]}))
+    models = fake(lambda r: replies.pop() if replies else good, "groq")
+    assert (await collect(models))[1].text == "hi"
+    assert slept == [7], "the provider's own retry hint should be waited out, not refused"
+
+
+async def test_a_provider_that_asks_for_too_long_is_still_benched(monkeypatch):
+    """Patience is not a licence to hang. A daily quota saying "come back in an hour" must move to
+    the next provider at once."""
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(llm.asyncio, "sleep", sleep)
+
+    def answer(request):
+        if request.url.host == "one.test":
+            return httpx.Response(429, json={"error": "quota"}, headers={"retry-after": "3600"})
+        return httpx.Response(200, content=sse({"choices": [{"delta": {"content": "hi"}}]}))
+
+    assert (await collect(fake(answer, "one", "two")))[1].provider == "two"
+    assert slept == [], "an hour-long wait must not be waited out"

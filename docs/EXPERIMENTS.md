@@ -223,3 +223,31 @@ not find at all, is found. The rules baseline is unchanged — 40 of 40 intents,
 5 of 12 talk, 0 unsafe (`evals/results/2026-12-27_2311_hindi-limits.json`) — and `evals.compare`
 reports Broke 0, Fixed 0. 280 tests pass, 15 of them new. End to end, with no peanut allergy on the
 profile: "कुछ मीठा" offers Peanut Chikki, and "कुछ मीठा, मूंगफली नहीं" does not.
+
+**17. The model was working, and the page said it wasn't.** A screenshot from the live site showed
+"Abhi mera language model available nahi hai" above a correct preview, with `rules (no model)` and
+`$0.0017` in the trace. A cost of $0.0017 and no model is a contradiction, and that is what gave it
+away: the `done` event said `openai/gpt-oss-120b`, 2 model calls, 4,710 tokens in. Groq had
+answered. The turn failed afterwards.
+
+Groq's free tier limits tokens a minute, not just requests. One chat message is several calls of
+about 4,700 tokens, so two messages in a minute reach the ceiling, and Groq answers 429 with its
+own `retryDelay` — a few seconds. `model_patience` was 3, so `waited + wait <= patience` was
+`7 <= 3`, false. The turn would not wait seven seconds. It benched Groq, found Gemini already
+resting on a spent daily quota, raised `NoModel`, and told the user there was no language model.
+Reading that sentence takes longer than the wait it refused.
+
+Patience is now 15 seconds, so an ordinary free-tier "come back in N" is waited out and a provider
+asking for longer than that is still benched at once. Entry 13 fixed how long a provider rests
+after a 429; this is the other half, how long one call is willing to wait before giving up.
+
+There was already a test for waiting out a short limit, and it passed throughout, because it set
+`model_patience` to 90 itself. A test that chooses the value cannot find a default that is wrong.
+The new one asserts the shipped setting: at 3 it fails with `NoModel`, the live symptom exactly,
+and at 15 it passes. A second test keeps patience honest, so an hour-long `retry-after` still moves
+to the next provider without sleeping.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-27_2354_patience.json`). 282 tests pass, 2 new. The model set still cannot
+be re-run: the Gemini daily quota is spent, which is why the site is on Groq and why this surfaced
+tonight at all.
