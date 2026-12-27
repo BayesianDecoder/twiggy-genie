@@ -132,3 +132,45 @@ tier answers 429 with a retryDelay. `model_patience` is 3 seconds, so a 26-secon
 waited out, and the provider was then benched for a flat 60 seconds. With no Groq key there is no
 second provider, so the turn fell back to the rules brain. The rest now uses the delay the server
 asks for, clamped to 5 to 45 seconds. The evals pause between cases and never hit this.
+
+**14. Hindi in its own script was being thrown away.** Speech recognition returns Devanagari for
+anything it hears in Hindi: "मुझे एक मसाला दोसा चाहिए, 300 के अंदर". Everything in `app/words.py`
+reads with ASCII patterns, and `split()` matched `[a-z0-9]+`, which matches no Devanagari letter at
+all. So every Hindi word was dropped in silence and the search answered "No dish or restaurant was
+named, so these are the best rated ones" — 358 dishes, none of them a dosa. The chat hid this,
+because the model reads the Hindi itself and passes English search terms, but the rules brain does
+not, so Hindi only worked while the model was up. Entry 13 is a reminder of how often that is not.
+
+`words.roman()` now writes Devanagari in Latin letters before anything reads it. It is rough on
+purpose: `sounds_like()` finishes the job, so a missed nukta or a long vowel does no harm. The one
+rule it does keep is that Hindi leaves the inherent "a" unsaid at the end of a word — अंदर is
+"andar", not "andara" — because "300 ke andar" is a price limit the reading knows and "300 ke
+andara" is not. Inside a word that deletion is ambiguous (रसमलाई is "rasmalai", सबसे is "sabse"),
+so it stays, and the phonetic key absorbs it.
+
+Two things were then still missing, both fixed:
+
+- An exact phonetic hit was being refused when the key was short. `fix_typo` needed four sounds
+  before it would trust the sound index, but "phish" keys to "fis", three sounds, so it never found
+  fish. Exact hits now need three. The four-sound guard still covers the fuzzy match.
+- Devanagari writes vowels loosely, so बटर comes out "batar" and मटन comes out "matan". A word now
+  may match on its consonants alone — "chikan" is chicken, "matan" is mutton — but only when the
+  request was written in Devanagari, and only when the consonants point at exactly one word on the
+  menu. Both guards are load-bearing. Without the first, "rasmalai from Chaat Point 23" read
+  "point" as "peanut", turning a restaurant's name into an allergen, and `traps wrong-address`
+  failed. Without the second, "batar" became "bhature", which is also "btr"; guessing between
+  butter and bhature would be a lie, so neither wins and the word is ignored.
+
+*Measured.* 31 dishes named in Devanagari, through the real `fix_typo`: every word resolved for 22
+of them, up from 17, and only प्रॉन करी ("pron karee") now finds nothing at all. The rules baseline
+is unchanged — 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-27_2251_hindi-script.json`), and `evals.compare` against entry 12's run
+reports Broke 0, Fixed 0 over the same 67 cases. 264 tests pass, 19 of them new.
+
+*Not measured, and why.* The model set could not be re-run: the Gemini free tier's daily quota is
+spent, after today's runs and the live testing. So the headline 64 of 67 in the README still comes
+from the run in entry 8, and no number here is from anything else. What can be said without a run
+is narrow and worth saying plainly: the loose consonant match is gated on the request not being
+ASCII, and every case in the dataset is ASCII, so that gate cannot have fired on any of them. The
+shorter exact-sound guard is not gated, and the rules run over those same 67 cases shows it
+changing nothing. The model set should be re-run tomorrow before the number is quoted again.

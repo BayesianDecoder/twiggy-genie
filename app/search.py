@@ -9,6 +9,7 @@ them exactly, for free, with nothing to host.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from difflib import get_close_matches
@@ -26,6 +27,22 @@ def _by_sound() -> dict[str, str]:
     index: dict[str, str] = {}
     for word in sorted(catalog().vocabulary):
         index.setdefault(words.sounds_like(word), word)
+    return index
+
+
+def _bones(word: str) -> str:
+    """Just the consonants: 'chicken' and 'chikan' are both 'ckn'."""
+    return re.sub(r"[aeiou]", "", words.sounds_like(word))
+
+
+@lru_cache(maxsize=1)
+def _by_bones() -> dict[str, list[str]]:
+    """The menu under its consonants. Hindi writes vowels loosely and speech hears them worse,
+    but the consonants survive: of the 130 words on this menu only butter and bhature collide."""
+    index: dict[str, list[str]] = {}
+    for word in sorted(catalog().vocabulary):
+        if len(bones := _bones(word)) >= 3:  # fewer consonants than that matches far too much
+            index.setdefault(bones, []).append(word)
     return index
 
 
@@ -66,7 +83,11 @@ class _Search:
         """Combine what the tool was asked with what the text says. Everything can only get stricter."""
         q, diner = self.query, self.diner
         ask = words.read(f"{q.text} {q.cuisine}")
-        self.asked = [self.fix_typo(word) for word in ask.words]
+        # Devanagari spells its vowels loosely and speech hears them worse, so when the request
+        # was written in it, let a word match on consonants alone. Latin text stays strict:
+        # there "point" is the restaurant's name, not a misspelling of peanut.
+        said_in_hindi = not f"{q.text} {q.cuisine}".isascii()
+        self.asked = [self.fix_typo(word, vowels_unsure=said_in_hindi) for word in ask.words]
         diet = policy.stricter_diet(policy.stricter_diet(diner.diet, q.diet), ask.diet)
         avoid = tuple(sorted({*diner.allergens, *ask.avoid, *policy.read_allergens(q.avoid)}))
         self.eater = Diner(diet, avoid, diner.city, diner.lat, diner.lng, diner.budget)
@@ -78,7 +99,7 @@ class _Search:
         self.max_spice = _lowest(q.max_spice, ask.max_spice)
         self.order = best_first(diner, q.sort_by or ask.sort_by or "rating")
 
-    def fix_typo(self, word: str) -> str:
+    def fix_typo(self, word: str, vowels_unsure: bool = False) -> str:
         """So that "biriyani" finds biryani, and "panner" finds paneer. The change is in the answer.
 
         Two passes, because a typed word and a misheard word go wrong differently. Typing slips on
@@ -90,10 +111,15 @@ class _Search:
         by_sound, sound = _by_sound(), words.sounds_like(word)
         long_enough = len(sound) >= 4  # two or three sounds collide with half the menu
         # Sounding exactly alike beats looking a bit alike: "panir" is paneer, not Pani Puri.
-        if long_enough and sound in by_sound:
+        if len(sound) >= 3 and sound in by_sound:
             close = [by_sound[sound]]
         elif close := get_close_matches(word, vocabulary, n=1, cutoff=0.8):
             pass
+        elif vowels_unsure and len(same_bones := _by_bones().get(_bones(word), [])) == 1:
+            # Same consonants, any vowels: "chikan" is chicken, "matan" is mutton. Hindi writes
+            # its vowels loosely and speech hears them worse. Only when the consonants point at
+            # one word: butter and bhature are both "btr", and guessing there would be a lie.
+            close = same_bones
         elif long_enough and (near := get_close_matches(sound, list(by_sound), n=1, cutoff=0.82)):
             close = [by_sound[near[0]]]
         if not close:

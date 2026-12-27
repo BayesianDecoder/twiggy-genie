@@ -7,6 +7,7 @@ leaves inside the text still gets applied. The rules baseline in genie/rules.py 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from . import policy
@@ -112,15 +113,73 @@ def sounds_like(word: str) -> str:
     return re.sub(r"(.)\1+", r"\1", sound)  # a doubled letter sounds like a single one
 
 
+# Hindi typed or spoken in its own script. Speech recognition returns Devanagari whenever it
+# hears Hindi, and none of the reading below matches a single Devanagari letter, so without this
+# every Hindi word is silently dropped and the search falls back to "the best rated ones".
+_VOWELS = {
+    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
+    "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऋ": "ri",
+}  # fmt: skip
+_MATRAS = {
+    "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
+    "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॅ": "e", "ॉ": "o", "ॆ": "e", "ॊ": "o",
+}  # fmt: skip
+_CONSONANTS = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n", "च": "ch", "छ": "chh", "ज": "j",
+    "झ": "jh", "ञ": "n", "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n", "त": "t",
+    "थ": "th", "द": "d", "ध": "dh", "न": "n", "प": "p", "फ": "ph", "ब": "b", "भ": "bh",
+    "म": "m", "य": "y", "र": "r", "ल": "l", "ळ": "l", "व": "v", "श": "sh", "ष": "sh",
+    "स": "s", "ह": "h",
+}  # fmt: skip
+_DIGITS = {sign: str(value) for value, sign in enumerate("०१२३४५६७८९")}
+_INHERENT = "\x01"  # the "a" every consonant carries, marked so it can be taken back off
+
+
+def roman(text: str) -> str:
+    """Devanagari in Latin letters: 'मसाला दोसा' -> 'masaalaa dosaa', '३००' -> '300'.
+
+    Rough on purpose. It only has to get close enough for sounds_like() below to finish the job,
+    which is why a missing nukta or a long vowel does no harm.
+    """
+    if text.isascii():
+        return text
+    said: list[str] = []
+
+    def unsay_inherent() -> None:
+        if said and said[-1].endswith(_INHERENT):
+            said[-1] = said[-1][:-1]
+
+    for letter in unicodedata.normalize("NFD", text):
+        if sound := _CONSONANTS.get(letter):
+            said.append(sound + _INHERENT)
+        elif sound := _MATRAS.get(letter):
+            unsay_inherent()  # a vowel sign replaces the inherent "a"
+            said.append(sound)
+        elif letter == "्":
+            unsay_inherent()  # and a halant says there is no vowel at all
+        elif sound := _VOWELS.get(letter):
+            said.append(sound)
+        elif letter in "ंँ":
+            said.append("n")
+        elif letter not in "ः़":  # a visarga or a nukta: the letter it sits on is close enough
+            said.append(_DIGITS.get(letter, letter))
+
+    # Hindi leaves the inherent "a" unsaid at the end of a word: अंदर is "andar", not "andara".
+    # That matters, because "300 ke andar" is a price limit the reading below knows and
+    # "300 ke andara" is not. Inside a word it is ambiguous, so it stays.
+    spoken = re.sub(rf"{_INHERENT}(?![a-z])", "", "".join(said), flags=re.IGNORECASE)
+    return spoken.replace(_INHERENT, "a")
+
+
 def split(text: str) -> list[str]:
     """'Paneer Biryanis' -> ['paneer', 'biryani']"""
-    return [singular(word) for word in re.findall(r"[a-z0-9]+", text.lower())]
+    return [singular(word) for word in re.findall(r"[a-z0-9]+", roman(text).lower())]
 
 
 def read(text: str) -> Request:
     """Take the limits out of the text one kind at a time. What is left is what to look for."""
     r = Request()
-    rest = " " + re.sub(r"\s+", " ", re.sub(r"['’]", "", text.lower())) + " "
+    rest = " " + re.sub(r"\s+", " ", re.sub(r"['’]", "", roman(text).lower())) + " "
 
     def take(patterns: tuple[str, ...]) -> list[str]:
         nonlocal rest

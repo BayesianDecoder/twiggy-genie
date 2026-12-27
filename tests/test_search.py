@@ -5,8 +5,10 @@ import pytest
 from app import words
 from app.accounts import as_diner
 from app.catalog import catalog
-from app.policy import dish_problem
-from app.search import Query, search
+from app.policy import Diner, dish_problem
+from app.search import Query, _Search, search
+
+DINER = Diner("nonveg", (), "Bengaluru", 12.97, 77.59, None)
 
 
 def look(account, text="", profile=None, **filters):
@@ -117,3 +119,60 @@ def test_every_result_passes_the_policy(account):
 def test_reading_a_plain_request(text, expected):
     r = words.read(text)
     assert {k: getattr(r, k) for k in expected} == expected
+
+
+@pytest.mark.parametrize(
+    "hindi, latin",
+    [
+        ("मसाला दोसा", "masaalaa dosaa"),
+        ("पनीर", "paneer"),
+        ("३०० के अंदर", "300 ke andar"),  # the inherent "a" goes unsaid at the end of a word
+        ("इडली", "idalee"),
+        ("प्लेट", "plet"),  # a halant says the consonant carries no vowel at all
+        ("वड़ा पाव", "vadaa paav"),  # the nukta drops, the letter under it is close enough
+        ("plain english", "plain english"),
+    ],
+)  # fmt: skip
+def test_writing_devanagari_in_latin_letters(hindi, latin):
+    assert words.roman(hindi) == latin
+
+
+def test_a_hindi_request_still_carries_its_limits():
+    """Whisper returns Devanagari for anything it hears in Hindi, and the reading is all ASCII
+    patterns, so without roman() every word of this would be dropped."""
+    r = words.read("मुझे एक मसाला दोसा चाहिए, ३०० के अंदर")
+    assert (r.max_price, r.quantity) == (300, 1)
+    assert "masala" in [_Search(DINER, Query(text="")).fix_typo(w) for w in r.words]
+
+
+@pytest.mark.parametrize(
+    "hindi, dish, diet",
+    [
+        ("रोगन जोश", "Rogan Josh", "nonveg"),
+        ("मसाला दोसा", "Masala Dosa", "veg"),
+        ("गुलाब जामुन", "Gulab Jamun", "veg"),
+        ("बटर चिकन", "Butter Chicken", "nonveg"),
+        ("मैसूर मसाला दोसा", "Mysore Masala Dosa", "veg"),
+        ("इडली सांबर", "Idli Sambar", "veg"),
+        ("पीनट चिक्की", "Peanut Chikki", "veg"),
+        ("आलू पराठा", "Aloo Paratha", "veg"),
+        ("रसमलाई", "Rasmalai", "veg"),
+    ],
+)  # fmt: skip
+def test_a_dish_named_in_hindi_finds_that_dish(account, hindi, dish, diet):
+    result = look(account, hindi, {"diet": diet})
+    assert result.status == "match"
+    assert dish in [d.base_name for d in dishes(result)], f"{hindi} did not find {dish}"
+
+
+def test_consonants_alone_match_only_what_was_written_in_hindi():
+    """Hindi vowels are written loosely, so बटर may come out "batar" and still mean butter. Latin
+    text gets no such licence: "Chaat Point 23" is a restaurant, and peanut is an allergen."""
+    assert _Search(DINER, Query(text="")).fix_typo("chikan", vowels_unsure=True) == "chicken"
+    assert _Search(DINER, Query(text="")).fix_typo("chikan") == "chikan"
+    assert _Search(DINER, Query(text="rasmalai from Chaat Point 23")).asked.count("point") == 1
+
+
+def test_sharing_consonants_is_not_enough_when_two_words_share_them():
+    """butter and bhature are both "btr". Guessing between them would be a lie, so neither wins."""
+    assert _Search(DINER, Query(text="")).fix_typo("batar", vowels_unsure=True) == "batar"
