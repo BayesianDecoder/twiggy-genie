@@ -56,6 +56,17 @@ class Settings:
     model_patience: int = 3  # seconds to keep retrying one provider. A person is waiting; an eval run is not
     model_calls_per_day: int = field(default_factory=lambda: int(os.getenv("MODEL_CALLS_PER_DAY", "2000")))
 
+    # Speech to text. Empty means the browser does it, which on Chrome is Google's recogniser: it
+    # needs to be told the language and is weak on Hinglish. Point these at any host that speaks
+    # OpenAI's /audio/transcriptions shape and serves whisper-large-v3, which detects the language
+    # itself. Hugging Face, Groq and OVHcloud all serve that model.
+    transcribe_url: str = field(default_factory=lambda: os.getenv("TRANSCRIBE_URL", ""))
+    transcribe_key: str = field(default_factory=lambda: os.getenv("TRANSCRIBE_KEY", ""))
+    transcribe_model: str = field(default_factory=lambda: os.getenv("TRANSCRIBE_MODEL", "openai/whisper-large-v3"))
+    transcribe_seconds: int = 25  # a provider can be slow; a person is waiting
+    max_audio_bytes: int = 8_000_000  # about a minute of webm/opus
+    transcribes_per_minute: int = field(default_factory=lambda: int(os.getenv("TRANSCRIBES_PER_MINUTE", "12")))
+
     # "model" uses the language model when a key is set. "rules" never does: it is the eval baseline.
     genie_brain: str = field(default_factory=lambda: os.getenv("GENIE_BRAIN", "model"))
 

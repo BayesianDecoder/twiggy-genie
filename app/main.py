@@ -11,14 +11,14 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.routing import Route
 
-from . import accounts, cart, catalog, mcp_server, orders, policy, seed, suggest
+from . import accounts, cart, catalog, ears, mcp_server, orders, policy, seed, suggest
 from . import search as searching
 from .accounts import as_diner
 from .config import WEB_DIR, settings
@@ -333,8 +333,28 @@ def health() -> dict:
 
 @app.get("/api/options", tags=["page"])
 def options() -> dict:
-    """What the sign-up form offers."""
-    return {"cities": policy.CITIES, "diets": policy.DIET_NAMES, "allergens": policy.TRACKED}
+    """What the sign-up form offers, and which ear the page should use."""
+    return {
+        "cities": policy.CITIES,
+        "diets": policy.DIET_NAMES,
+        "allergens": policy.TRACKED,
+        # "whisper": record here and send the audio, and the language is worked out from it.
+        # "browser": the browser listens, and has to be told which language to expect.
+        "voice": "whisper" if settings.transcribe_url and settings.transcribe_key else "browser",
+    }
+
+
+@app.post("/api/transcribe", tags=["genie"], dependencies=[limit("transcribes_per_minute")])
+async def transcribe(request: Request, user_id: UserId) -> dict:
+    """Audio in, words out. The body is the recording itself, so no form parser is needed.
+
+    Signed in only, and rate limited, because every call costs money at the provider.
+    """
+    try:
+        said = await ears.transcribe(await request.body(), request.headers.get("content-type", ""))
+    except ears.NoEars as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    return {"text": said}
 
 
 # The page may only load its own files. If a dish name ever did become HTML, no script in it would run.

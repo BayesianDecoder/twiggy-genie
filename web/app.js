@@ -402,17 +402,23 @@ let spokenLast = false;
 let voiceLanguage = "en-IN";
 let recognition = null;
 
-if (Recognition) {
+const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+
+if (Recognition || canRecord) {
   $("mic").hidden = $("mic-hint").hidden = false;
 
   const sheet = (on) => { $("listening").hidden = !on; $("listening").setAttribute("aria-hidden", String(!on)); };
   const step = (picking) => { $("voice-pick").hidden = !picking; $("voice-hold").hidden = picking; };
-  const close = () => { if (recognition) recognition.stop(); sheet(false); };
+  // whisper-large-v3 works the language out from the audio, so nobody is asked. The browser's own
+  // recogniser has to be told, so when there is no provider the sheet asks first.
+  const whisper = () => canRecord && options.voice === "whisper";
 
-  // Tap the mic: the sheet asks which language, because SpeechRecognition needs a BCP-47 tag and
-  // has no way of working it out for itself. Then hold the big mic, and let go to send.
-  $("mic").onclick = () => { step(true); sheet(true); };
-  $("voice-close").onclick = close;
+  $("mic").onclick = () => {
+    if (whisper()) { $("listening-text").textContent = "Hold the mic to speak"; step(false); }
+    else step(true);
+    sheet(true);
+  };
+  $("voice-close").onclick = () => stop();
   for (const button of document.querySelectorAll("#voice-pick [data-lang]")) {
     button.onclick = () => {
       voiceLanguage = button.dataset.lang;
@@ -421,6 +427,55 @@ if (Recognition) {
     };
   }
 
+  // --- Recording here, and whisper-large-v3 writes it down ---
+  let stream = null;
+  let recorder = null;
+
+  const upload = async (blob) => {
+    $("listening-text").textContent = "Writing it down\u2026";
+    const headers = { "Content-Type": blob.type || "audio/webm" };
+    if (guestToken) headers.Authorization = `Bearer ${guestToken}`;
+    try {
+      const response = await fetch("/api/transcribe", { method: "POST", headers, body: blob });
+      const data = await response.json().catch(() => ({}));
+      sheet(false);
+      const said = (data.text || "").trim();
+      if (!response.ok || !said) {
+        addGenie().say(data.detail || data.message || "I couldn't make that out. Say it again, or type it.");
+        return;
+      }
+      spokenLast = true;
+      send(said);
+    } catch {
+      sheet(false);
+      addGenie().say("I couldn't reach the speech service. Type it instead.");
+    }
+  };
+
+  const record = async () => {
+    if (recorder) return;
+    try {
+      stream = stream || (await navigator.mediaDevices.getUserMedia({ audio: true }));
+    } catch {
+      sheet(false);
+      addGenie().say("The microphone is blocked. Allow it in your browser's site settings, or type instead.");
+      return;
+    }
+    const pieces = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => { if (e.data.size) pieces.push(e.data); };
+    recorder.onstop = () => {
+      const type = recorder.mimeType || "audio/webm";
+      recorder = null;
+      const blob = new Blob(pieces, { type });
+      if (blob.size < 1200) { sheet(false); return; } // a tap, not a sentence
+      upload(blob);
+    };
+    recorder.start();
+    $("listening-text").textContent = "Listening\u2026";
+  };
+
+  // --- Or the browser's own recogniser, when no provider is set ---
   // continuous:true keeps a pause in the middle of a sentence from ending the turn, which is what
   // cut "hey so... order a dosa" down to "Hey so".
   const listen = () => {
@@ -445,23 +500,27 @@ if (Recognition) {
       if (heard.trim()) { $("message").value = ""; grow(); spokenLast = true; send(heard); }
     };
     $("hold-mic").setAttribute("aria-pressed", "true");
-    try {
-      recognition.start();
-      $("listening-text").textContent = "Listening\u2026";
-    } catch { recognition = null; sheet(false); }
+    try { recognition.start(); $("listening-text").textContent = "Listening\u2026"; }
+    catch { recognition = null; sheet(false); }
   };
-  const done = () => { if (recognition) recognition.stop(); };
 
-  $("hold-mic").onpointerdown = (e) => { e.preventDefault(); listen(); };
-  $("hold-mic").onpointercancel = done;
+  const hold = () => { stopSpeaking(); whisper() ? record() : listen(); };
+  const stop = () => {
+    if (recorder && recorder.state !== "inactive") return recorder.stop();
+    if (recognition) return recognition.stop();
+    sheet(false);
+  };
+
+  $("hold-mic").onpointerdown = (e) => { e.preventDefault(); hold(); };
+  $("hold-mic").onpointercancel = stop;
   // On the window, not the button: a finger lifted anywhere, or the tab losing focus, must still
   // end the turn. A sheet left open would cover the whole page.
-  addEventListener("pointerup", done);
-  addEventListener("blur", done);
+  addEventListener("pointerup", () => { if (!$("listening").hidden) stop(); });
+  addEventListener("blur", () => { if (!$("listening").hidden) stop(); });
   // Reachable by keyboard: hold the key, let go to send. Escape closes the sheet.
-  $("hold-mic").onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); listen(); } };
-  $("hold-mic").onkeyup = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); done(); } };
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("listening").hidden) close(); });
+  $("hold-mic").onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); hold(); } };
+  $("hold-mic").onkeyup = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); stop(); } };
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("listening").hidden) stop(); });
 }
 
 function speak(text) {

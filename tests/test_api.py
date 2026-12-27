@@ -150,3 +150,23 @@ def test_no_weather_is_no_problem(account):
     from app import suggest
 
     assert suggest.weather_idea(None) is None and account().do(suggest.ideas, None)
+
+
+def test_options_says_which_ear_the_page_should_use(url):
+    """With no provider configured the browser listens, so the page must be told to ask a language."""
+    body = httpx.get(f"{url}/api/options").json()
+    assert body["voice"] in ("browser", "whisper")
+    assert body["voice"] == "browser", "no TRANSCRIBE_URL is set in tests"
+
+
+def test_transcribe_needs_a_signed_in_person(url):
+    """Every call costs money at the provider, so a stranger may not spend it."""
+    r = httpx.post(f"{url}/api/transcribe", content=b"not really audio", headers={"Content-Type": "audio/webm"})
+    assert r.status_code == 401
+
+
+def test_transcribe_says_so_when_no_provider_is_configured(browser):
+    client = browser()
+    r = client.post("/api/transcribe", content=b"not really audio", headers={"Content-Type": "audio/webm"})
+    assert r.status_code == 503
+    assert "provider" in r.json()["detail"]
