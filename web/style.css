@@ -215,3 +215,5 @@ legend { font-weight: 600; padding: 0; }
 .listening-hint { margin: 0; font-size: 0.9rem; color: var(--ink-soft); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 0.9rem rgba(248, 213, 221, 0.55); } }
 @media (prefers-reduced-motion: reduce) { .listening-mic { animation: none; } }
+
+.mic-hint { margin: 0.4rem 0 0; text-align: center; font-size: 0.82rem; color: var(--ink-soft); }

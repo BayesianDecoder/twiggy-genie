@@ -403,7 +403,7 @@ let voiceLanguage = "en-IN";
 let recognition = null;
 
 if (Recognition) {
-  $("mic").hidden = $("voice-language").hidden = false;
+  $("mic").hidden = $("voice-language").hidden = $("mic-hint").hidden = false;
   $("voice-language").onclick = () => {
     const hindi = voiceLanguage === "en-IN";
     voiceLanguage = hindi ? "hi-IN" : "en-IN";
