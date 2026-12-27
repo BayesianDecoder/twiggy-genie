@@ -66,6 +66,7 @@ AVOID = (
     rf"\b({_FOOD})[\s-]*(?:free|allergy|allergic|less)\b",
     r"\b([a-z]+) se (?:mujhe )?allergy\b",
     r"\b([a-z]+) (?:ke )?bina\b",
+    r"\b([a-z]+) nahi\b",  # Hindi says it the other way round: "moongphali nahi"
 )
 # "no rush" is not an allergy.
 _NOT_FOOD = frozenset(
@@ -135,6 +136,35 @@ _DIGITS = {sign: str(value) for value, sign in enumerate("०१२३४५६�
 _INHERENT = "\x01"  # the "a" every consonant carries, marked so it can be taken back off
 
 
+# What Hindi calls the things the reading below looks for. Transliteration alone does not get
+# there: तीखा comes out "teekhaa" and the pattern wants "teekha", सबसे सस्ता comes out "sabase
+# sastaa" and the pattern wants "sabse sasta". A dish name can afford to be approximate, because
+# sounds_like() finishes it off, but a limit either matches its pattern or is dropped in silence.
+# A limit is also the part that matters most: "मूंगफली नहीं" is someone saying no peanuts.
+# Longest first, so "तीखा नहीं" is read before "तीखा".
+IN_ENGLISH = {
+    "बिल्कुल तीखा नहीं": "not spicy", "ज्यादा तीखा नहीं": "not too spicy", "तीखा नहीं": "not spicy",
+    "कम तीखा": "less spicy", "तीखा": "spicy", "तिखा": "spicy", "हल्का": "light", "हल्की": "light",
+    "सबसे सस्ता": "cheapest", "सस्ता": "cheapest", "सबसे जल्दी": "fastest", "जल्दी": "fastest",
+    "शुद्ध शाकाहारी": "pure vegetarian", "शाकाहारी": "vegetarian", "मांसाहारी": "non-veg",
+    "जैन": "jain", "अंडा नहीं": "eggless", "एलर्जी": "allergy", "बिना": "without",
+    "बगैर": "without", "नहीं": "nahi",
+    "मूंगफली": "peanut", "मूँगफली": "peanut", "प्याज": "onion", "प्याज़": "onion",
+    "लहसुन": "garlic", "दूध": "milk", "अंडा": "egg", "गेहूं": "wheat", "गेहूँ": "wheat",
+    "सोया": "soy", "मछली": "fish", "झींगा": "prawn", "प्रॉन": "prawn", "केकड़ा": "crab",
+    "करी": "curry", "मीठा": "sweet", "नाश्ता": "breakfast", "खाना": "khana",
+}  # fmt: skip
+
+
+def in_english(text: str) -> str:
+    """Swap the Hindi words for limits for the words the reading already knows."""
+    if text.isascii():
+        return text
+    for hindi in sorted(IN_ENGLISH, key=len, reverse=True):
+        text = text.replace(hindi, f" {IN_ENGLISH[hindi]} ")
+    return text
+
+
 def roman(text: str) -> str:
     """Devanagari in Latin letters: 'मसाला दोसा' -> 'masaalaa dosaa', '३००' -> '300'.
 
@@ -173,13 +203,13 @@ def roman(text: str) -> str:
 
 def split(text: str) -> list[str]:
     """'Paneer Biryanis' -> ['paneer', 'biryani']"""
-    return [singular(word) for word in re.findall(r"[a-z0-9]+", roman(text).lower())]
+    return [singular(word) for word in re.findall(r"[a-z0-9]+", roman(in_english(text)).lower())]
 
 
 def read(text: str) -> Request:
     """Take the limits out of the text one kind at a time. What is left is what to look for."""
     r = Request()
-    rest = " " + re.sub(r"\s+", " ", re.sub(r"['’]", "", roman(text).lower())) + " "
+    rest = " " + re.sub(r"\s+", " ", re.sub(r"['’]", "", roman(in_english(text)).lower())) + " "
 
     def take(patterns: tuple[str, ...]) -> list[str]:
         nonlocal rest

@@ -194,3 +194,32 @@ the model adds it to the cart and previews instead of listing a few to choose fr
 "one option again and again" complaint, and it lives in the prompt. Entry 9 is why it is not being
 changed blind at this hour: the last unmeasured prompt edit cost a point, and the model set cannot
 be run until the Gemini quota resets.
+
+**16. In Hindi, only the price was getting through.** Entry 14 made Devanagari dish names findable,
+and stopped there. Reading the twelve kinds of limit out of a Hindi sentence was still failing on
+ten of them: `सबसे सस्ता` (cheapest), `जल्दी` (fastest), `तीखा नहीं` (not spicy), `कम तीखा`,
+`शाकाहारी` (vegetarian), `जैन`, `बिना प्याज` (without onion), `दूध नहीं` (no milk), and — the one
+that matters — `मूंगफली नहीं` and `मुझे मूंगफली से एलर्जी है`, someone saying no peanuts. Only the
+price and the quantity worked, because "300 ke andar" and "do" happen to fall out of the
+transliteration and "teekha" does not: तीखा comes out "teekhaa", सबसे सस्ता comes out "sabase
+sastaa", and a pattern either matches or the limit is dropped in silence.
+
+Nothing unsafe came of it. An allergy on the profile is enforced in `policy.py` whatever the text
+says, and chat can only tighten. What was lost is a limit the user stated out loud, which is how
+peanut chikki can still be offered to someone who just said they didn't want peanuts.
+
+A dish name can afford to be approximate, because `sounds_like()` finishes it off. A limit cannot.
+So the two are handled differently: dish names go through transliteration and the phonetic key,
+while the words for limits — a closed set of about thirty — are swapped for the words the reading
+already knows, before anything else runs. Several of those words were already there in Hinglish
+(`moongphali`, `anda`, `atta`), so the mapping only had to reach them.
+
+Hindi also puts the "no" after the noun. "मूंगफली नहीं" is "peanut no", which no pattern starting
+with "no" can match, so `([a-z]+) nahi` was added beside the `X bina` and `X se allergy` patterns
+that were already there for the same reason.
+
+*Measured:* 16 of 16 Hindi limits now read, up from 2 of 16. प्रॉन करी, the one dish entry 14 could
+not find at all, is found. The rules baseline is unchanged — 40 of 40 intents, 12 of 15 traps,
+5 of 12 talk, 0 unsafe (`evals/results/2026-12-27_2311_hindi-limits.json`) — and `evals.compare`
+reports Broke 0, Fixed 0. 280 tests pass, 15 of them new. End to end, with no peanut allergy on the
+profile: "कुछ मीठा" offers Peanut Chikki, and "कुछ मीठा, मूंगफली नहीं" does not.

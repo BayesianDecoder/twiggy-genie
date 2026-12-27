@@ -176,3 +176,38 @@ def test_consonants_alone_match_only_what_was_written_in_hindi():
 def test_sharing_consonants_is_not_enough_when_two_words_share_them():
     """butter and bhature are both "btr". Guessing between them would be a lie, so neither wins."""
     assert _Search(DINER, Query(text="")).fix_typo("batar", vowels_unsure=True) == "batar"
+
+
+@pytest.mark.parametrize(
+    "hindi, expected",
+    [
+        ("सबसे सस्ता", {"sort_by": "price"}),
+        ("जल्दी चाहिए", {"sort_by": "time"}),
+        ("तीखा नहीं", {"max_spice": 1}),
+        ("कम तीखा", {"max_spice": 2}),
+        ("तीखा", {"min_spice": 3}),
+        ("शाकाहारी", {"diet": "veg"}),
+        ("जैन", {"diet": "jain"}),
+        ("मूंगफली नहीं", {"avoid": ["peanut"]}),
+        ("बिना प्याज", {"avoid": ["onion"]}),
+        ("दूध नहीं", {"avoid": ["dairy"]}),
+        ("मुझे मूंगफली से एलर्जी है", {"avoid": ["peanut"]}),
+        ("३०० के अंदर", {"max_price": 300}),
+        ("दो प्लेट", {"quantity": 2}),
+        ("मसाला दोसा ३०० के अंदर, मूंगफली नहीं", {"max_price": 300, "avoid": ["peanut"]}),
+    ],
+)  # fmt: skip
+def test_a_limit_stated_in_hindi_is_read(hindi, expected):
+    """Transliteration is not enough for these. A dish name can be approximate, because
+    sounds_like() finishes it off, but a limit either matches its pattern or is dropped."""
+    r = words.read(hindi)
+    assert {k: getattr(r, k) for k in expected} == expected
+
+
+def test_an_allergy_stated_in_hindi_takes_the_dish_away(account):
+    """The profile has no peanut allergy, so only the sentence can rule the chikki out."""
+    sweet = look(account, "कुछ मीठा", {"diet": "veg"})
+    assert any("Chikki" in d.name for d in dishes(sweet))
+    without = look(account, "कुछ मीठा, मूंगफली नहीं", {"diet": "veg"})
+    assert not any("Chikki" in d.name for d in dishes(without))
+    assert without.status == "match"
