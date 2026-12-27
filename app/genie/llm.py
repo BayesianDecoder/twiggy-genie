@@ -173,7 +173,10 @@ class Models:
                         await asyncio.sleep(wait)
                         continue
                     # Out of quota, or a wrong key: leave it alone for a while and use the next one.
-                    self._resting[provider.name] = time.monotonic() + (60 if temporary else 600)
+                    # A 429 says when to come back, so believe it instead of guessing a flat minute:
+                    # a free tier asking for 8 seconds should not cost the next minute of chat.
+                    rest = min(max(getattr(e, "retry_after", 0) or 20, 5), 45) if temporary else 600
+                    self._resting[provider.name] = time.monotonic() + rest
                     break
         raise NoModel("no provider answered")
 
