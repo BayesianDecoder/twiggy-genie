@@ -84,7 +84,8 @@ What was built on 26 December 2026, how it was checked, and what is still open. 
 6. **Learn the code** with [STUDY_GUIDE.md](STUDY_GUIDE.md), because the walkthrough has one
    attempt. This one is Vijay's, and it is the only item here that code cannot finish.
 
-A clean clone was checked from scratch: `git clone`, `pip install -r requirements-dev.txt`,
-`pytest` — 299 pass — then `uvicorn app.main:app` with **no keys set at all**. The page, the API
-docs and `/api/health` all answer, and the 19 smoke checks pass, because the rules brain carries
-the app when there is no model. Nothing about the project needs a secret to be read or run.
+A clean clone was checked from scratch, and checked again on the last commit: `git clone`,
+`pip install -r requirements-dev.txt`, `pytest` — 299 pass — then `uvicorn app.main:app` with **no
+keys set at all**. The page, the API docs and `/api/health` all answer, `/api/health` reports
+"rules (no model)", and the 19 smoke checks pass, because the rules brain carries the app when
+there is no model. Nothing about the project needs a secret to be read or run.
