@@ -62,13 +62,26 @@ What was built on 26 December 2026, how it was checked, and what is still open. 
 - Removing one unused column made 104 tests fail on a Postgres database that still had the old table. There are no migrations, so a changed table needs an empty database. The README says so now.
 - When the model ran out of quota, an eval run would have quietly counted the rules' answers as the model's. The run now stops and says so.
 
-## Still open, in order
+## Finishing it
 
-1. Put the code in a public GitHub repository, in honest steps.
-2. Deploy, then run `python -m evals.smoke` against the live address.
-3. Add a Gemini key and run the evals. Read the failures, fix the most common cause, run again.
-4. Connect one real assistant, such as Claude or Cursor, and place an order through it.
-5. Fill in the README: the live link, the results table, and where AI helped.
-6. Learn the code with [STUDY_GUIDE.md](STUDY_GUIDE.md), because the walkthrough has one attempt.
+1. **Public repository.** Done, in honest steps: the history shows the first version, then each
+   fix with the measurement that justified it.
+2. **Deployed.** Render runs the Docker image, Neon holds the database.
+   `python -m evals.smoke https://twiggy-genie-6a31.onrender.com` passes 19 of 19 against the live
+   address, and has at every deploy since.
+3. **Run against a real model.** Done repeatedly, and the failures were read rather than counted:
+   entries 8 to 21 of [EXPERIMENTS.md](EXPERIMENTS.md) are what came out of it, including a prompt
+   change that measured worse and was reverted.
+4. **An outside client places an order.** Done over plain JSON-RPC against `/mcp` with a bearer
+   token, exactly as Claude or Cursor would: `tools/list` returns 9 tools, then
+   `search_restaurants` to `add_to_cart` to `preview_order` to `place_order`, then `track_order`
+   and `cancel_order`. Replaying the same `confirmation_id` comes back `ALREADY_USED`, so the
+   single-use rule holds for an outside assistant and not only for Genie.
+5. **README.** Carries the live link, the test login, setup steps and the results table.
+6. **Learn the code** with [STUDY_GUIDE.md](STUDY_GUIDE.md), because the walkthrough has one
+   attempt. This one is Vijay's, and it is the only item here that code cannot finish.
 
-Vijay's own run-sheet for these six steps is kept outside the repository.
+A clean clone was checked from scratch: `git clone`, `pip install -r requirements-dev.txt`,
+`pytest` — 289 pass — then `uvicorn app.main:app` with **no keys set at all**. The page, the API
+docs and `/api/health` all answer, and the 19 smoke checks pass, because the rules brain carries
+the app when there is no model. Nothing about the project needs a secret to be read or run.

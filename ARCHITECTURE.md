@@ -128,8 +128,12 @@ something the model has to remember.
 
 | What fails | What happens |
 |---|---|
-| Gemini is slow, down or out of quota | One retry, then Groq. The failed provider rests for a minute |
-| Every provider fails | The rules brain finishes the turn from what the tools already found, and says so |
+| Gemini is slow, down or out of quota | One retry, then Groq. A 429 says when to come back, so it rests for that long: 5 to 45 seconds, and 10 if it doesn't say |
+| A provider asks for a few seconds | It is waited out, up to 15. A turn that waits 8 seconds and answers beats one that gives up at once and says there is no model |
+| Every provider is resting | It waits for the first one back, if that is within the same 15 seconds. Otherwise the rules brain finishes the turn |
+| The rules brain finishes a turn | Nothing is said about it unless the turn ends with nothing else to say, because it usually manages from what the tools already found |
+| The model answers with nothing at all | It is asked again, twice, and then the turn gives up |
+| The model fills the cart and stops | Code calls `preview_order` itself. A full cart always gets a ticket, because that is the turn's point |
 | The model invents a tool or sends bad arguments | The error goes back to it as a result, and it tries again |
 | The model says an order is placed when it isn't | Code adds a correction to the reply |
 | The connection drops during a reply | The old preview is already used up, so a later yes can't place it |
