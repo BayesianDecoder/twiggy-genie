@@ -650,3 +650,18 @@ def test_an_empty_cart_is_not_given_a_ticket(chat, script):
     events = chat().say("masala dosa")
     assert tools_used(events) == ["search_restaurants"], "nothing was added, so nothing to show"
     assert events[-1]["kind"] != "preview"
+
+
+def test_emptying_the_cart_does_not_ask_for_a_ticket(chat, script):
+    """update_cart_item with a quantity of 0 empties the cart. Treating that as "filled" made the
+    turn end by previewing nothing, which only answers "Add a dish first"."""
+    script(
+        [("search_restaurants", {"query": "masala dosa"})],
+        [("add_to_cart", {"dish_id": "D2118"})],
+        [("update_cart_item", {"dish_id": "D2118", "quantity": 0})],
+        "Taken off, nothing left in the cart.",
+    )
+    genie = chat()
+    events = genie.say("masala dosa, actually no")
+    assert tools_used(events) == ["search_restaurants", "add_to_cart", "update_cart_item"]
+    assert genie.cart()["items"] == [] and events[-1]["kind"] != "preview"

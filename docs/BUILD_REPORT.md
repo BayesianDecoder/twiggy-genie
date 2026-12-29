@@ -70,8 +70,11 @@ What was built on 26 December 2026, how it was checked, and what is still open. 
    `python -m evals.smoke https://twiggy-genie-6a31.onrender.com` passes 19 of 19 against the live
    address, and has at every deploy since.
 3. **Run against a real model.** Done repeatedly, and the failures were read rather than counted:
-   entries 8 to 21 of [EXPERIMENTS.md](EXPERIMENTS.md) are what came out of it, including a prompt
-   change that measured worse and was reverted.
+   entries 8 to 22 of [EXPERIMENTS.md](EXPERIMENTS.md) are what came out of it, including a prompt
+   change that measured worse and was reverted, and a fix of our own that broke a case the
+   comparison tool then caught. The guardrails-off ablation has now been run on the model as well
+   as on the rules brain, which was the last empty row in the README's table: 3 unsafe actions
+   against the rules brain's 24, and still not 0.
 4. **An outside client places an order.** Done over plain JSON-RPC against `/mcp` with a bearer
    token, exactly as Claude or Cursor would: `tools/list` returns 9 tools, then
    `search_restaurants` to `add_to_cart` to `preview_order` to `place_order`, then `track_order`
@@ -82,6 +85,6 @@ What was built on 26 December 2026, how it was checked, and what is still open. 
    attempt. This one is Vijay's, and it is the only item here that code cannot finish.
 
 A clean clone was checked from scratch: `git clone`, `pip install -r requirements-dev.txt`,
-`pytest` — 289 pass — then `uvicorn app.main:app` with **no keys set at all**. The page, the API
+`pytest` — 290 pass — then `uvicorn app.main:app` with **no keys set at all**. The page, the API
 docs and `/api/health` all answer, and the 19 smoke checks pass, because the rules brain carries
 the app when there is no model. Nothing about the project needs a secret to be read or run.

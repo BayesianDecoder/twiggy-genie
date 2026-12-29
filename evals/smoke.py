@@ -1,4 +1,7 @@
-"""The twelve checks, against a server that is already running. Use it right after every deployment.
+"""The brief's twelve checks, against a server that is already running. Run it after every deploy.
+
+Twelve checks, 19 assertions: check 9 is four of them and check 10 is four, because "asks for a
+second yes" and "refuses a reused id" each need a few steps to show.
 
     python -m evals.smoke https://your-app.onrender.com
     python -m evals.smoke http://localhost:8000 --slow     also waits five minutes for an id to expire

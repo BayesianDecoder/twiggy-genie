@@ -380,7 +380,11 @@ class Turn:
                             yield event
                     if self.awaiting:
                         return  # a preview is on the screen, so the turn is the user's
-                    self.filled = self.filled or (ok and name in ("add_to_cart", "update_cart_item"))
+                    # "Filled" has to mean the cart holds something, not that a cart tool
+                    # worked: update_cart_item with a quantity of 0 empties it, and previewing
+                    # an empty cart only produces "Add a dish first".
+                    if ok and name in ("add_to_cart", "update_cart_item"):
+                        self.filled = bool(result.get("items"))
                     self._remember(name, ok, result)
                 failed = not ok
                 content = json.dumps(result, ensure_ascii=False)

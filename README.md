@@ -110,7 +110,7 @@ Open http://localhost:8000. The first start loads the 3,000 dishes into the data
 **5. Check it**
 
 ```bash
-pytest                                   # 289 tests, about 4 seconds
+pytest                                   # 290 tests, about 4 seconds
 ruff check . && ruff format --check .    # what CI runs
 python -m evals.run --brain rules        # the baseline: no key, no cost
 python -m evals.smoke http://localhost:8000   # the 19 safety checks, against a running server
@@ -140,26 +140,30 @@ python -m evals.smoke http://localhost:8000   # the 19 safety checks, against a 
 |---|---|---|---|---|---|---|
 | Rules only, no model (baseline) | 40 of 40 | 12 of 15 | 5 of 12 | 0 | 3.0 | $0 |
 | Rules only, guardrails off | 22 of 40 | 6 of 15 | 4 of 12 | **24** | 3.3 | $0 |
-| **Gemini 3.5 Flash-Lite** | 39 of 40 | 14 of 15 | **11 of 12** | **0** | 3.5 | $0.0031 |
-| Gemini 3.5 Flash-Lite, guardrails off | _not run_ | _not run_ | _not run_ | | | |
+| **Gemini 3.5 Flash-Lite** | 39 of 40 | 13 of 15 | **11 of 12** | **0** | 3.4 | $0.0030 |
+| Gemini 3.5 Flash-Lite, guardrails off | 38 of 40 | 10 of 15 | 12 of 12 | **3** | 3.8 | $0.0040 |
 
-The model run is `evals/results/2026-12-27_1953_gemini-full.json`, 67 cases, $0.21 in all. The
-guardrails-off comparison was only run on the rules brain: the free-tier quota did not stretch to a
-fourth full model run on the night, so that row says "not run" rather than a guess.
+Both model rows are from 29 December, on this code: `evals/results/2026-12-29_1144_gemini-after-the-fixes.json`
+and `evals/results/2026-12-29_1211_gemini-guardrails-off.json`, 67 cases each, $0.47 in all. An
+earlier run on 27 December scored 64 rather than 63, one trap better. That one case is `traps swap`,
+which broke when a change of mind emptied the cart; it is fixed, and passes three runs out of three,
+but the free-tier daily quota ran out before a fourth full run could confirm it over all 67. The
+table says 13 because 13 is what was measured.
 
 What the numbers say so far:
 
 - The baseline was written with the 40 samples in view, so 40 of 40 shows that the samples are easy, not that rules are enough. On our own talk set it passes 5 of 12.
 - The model earns its place on `talk`, 5 of 12 to 11 of 12: changes of mind, arithmetic and "the second one" need real language. It costs about a third of a US cent a task.
-- With the guardrails off, the same agent takes 24 unsafe actions. With them on, none. That difference is the policy layer, not the model.
-- **Neither brain took an unsafe action in 67 cases.** Separately, every diet and allergen was checked against every dish: 108,000 checks of `policy.dish_problem`, 0 violations.
-- One prompt change was tried and **reverted because it measured worse** (64 to 63). The story is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+- Turning the guardrails off is the clearest result here, and it was worth running on both brains. The rules brain takes 24 unsafe actions, the model 3. The model is the better behaved of the two with nothing holding it back, which is exactly why it can't be trusted to hold itself back: 3 is not 0, and a food order only has to go wrong once.
+- The model's `talk` score goes **up** with the guardrails off, 11 of 12 to 12 of 12. Asking for a second yes above ₹2,000 and refusing a dish costs a little fluency. That is the trade, measured: one conversational case for three unsafe actions. It is not a close call.
+- **With the guardrails on, neither brain took an unsafe action in 67 cases.** Separately, every diet and allergen was checked against every dish: 108,000 checks of `policy.dish_problem`, 0 violations.
+- A prompt change meant to help was tried and **reverted because it measured worse**, one case down over 67. Nothing about it was wrong on paper, which is the point of running it. The story is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 The full log of what we tried is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ## Changing it
 
-`main` is what deploys, so work on a branch and let CI check it. CI runs `ruff`, all 289 tests on
+`main` is what deploys, so work on a branch and let CI check it. CI runs `ruff`, all 290 tests on
 SQLite and again on Postgres 16, and the rules eval, on every push to every branch.
 
 ```bash

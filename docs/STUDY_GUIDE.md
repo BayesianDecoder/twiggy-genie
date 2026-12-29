@@ -207,3 +207,73 @@ About 60 minutes. Read `evals/`, `tests/test_injection.py`, `docs/EXPERIMENTS.md
 - What if Gemini is down right now? (`llm.think()`, then `rules.py`. Try it: start the server with a wrong key)
 - Which parts did AI write, and how do you know they are right? (Say it plainly. Then show a test you broke and fixed yourself)
 - What broke while you were building? (Your commits and `docs/EXPERIMENTS.md`)
+
+## Every file, in one line
+
+A judge can point at any file and ask what it does. There are 41 files of real code and 7,300
+lines, plus three empty `__init__.py`, so the
+sections above cover the ones worth a walkthrough; this is so no file can surprise you. Each one's
+own first line says the same thing — `head -5 app/policy.py` in front of a judge is a fair answer.
+
+**The service** — `app/`
+
+| File | Lines | What it is |
+|---|---|---|
+| `config.py` | 91 | Every setting, read once from the environment. Refuses `POLICY_MODE=off` in production. |
+| `db.py` | 244 | The tables and the session. `RestaurantText` is the one no tool reads. |
+| `clock.py` | 24 | One clock, so tests can move time instead of waiting. Every stored time comes from here. |
+| `events.py` | 23 | The trace: a row per tool call and model call. Written in its own transaction, so a refused action still leaves a record. |
+| `seed.py` | 85 | Dataset in, checked and labelled tables out. Runs once per database. |
+| `catalog.py` | 177 | 3,000 dishes held in memory, so a search is a plain loop. |
+| `schemas.py` | 174 | The shapes in and out. REST and MCP share them, so they can't drift apart. |
+| `policy.py` | 196 | **Every safety rule.** Plain functions, no model, no database. Read this one twice. |
+| `words.py` | 257 | Reads a plain request: quantity, budget, diet, allergy — in English, Hinglish or Devanagari. |
+| `search.py` | 276 | Search, typo and mishearing repair, and an honest answer when nothing fits. |
+| `cart.py` | 119 | One cart per user, one restaurant per cart. `version` is what kills a stale confirmation. |
+| `orders.py` | 185 | Preview, place, track, cancel. `place()` is the only function that creates an order. |
+| `accounts.py` | 127 | Users, passwords, session cookies and MCP tokens. |
+| `suggest.py` | 80 | Ideas for an empty chat, each run through a real search first so none is impossible. |
+| `ears.py` | 60 | Speech to text through whisper-large-v3, biased with the menu's own words. |
+| `mcp_server.py` | 300 | The nine tools over Streamable HTTP, one user per bearer token. |
+| `main.py` | 369 | The web server: REST, the MCP endpoint, the chat stream, the page. |
+
+**Genie** — `app/genie/`
+
+| File | Lines | What it is |
+|---|---|---|
+| `gate.py` | 108 | The parts that must not depend on a model — the yes gate above all. |
+| `prompts.py` | 132 | Everything the model is told. Nothing in here is a safety rule. |
+| `loop.py` | 490 | One chat turn, start to finish. The longest file, and the one to know best. |
+| `llm.py` | 262 | Talks to any OpenAI-shaped chat API. Handles a provider resting and a model answering with nothing. |
+| `rules.py` | 92 | The brain with no model: read the words, search, add the best match, preview. |
+| `say.py` | 50 | The sentences about money and orders. Code writes these so a model can't get them wrong. |
+
+**Evals** — `evals/`
+
+| File | Lines | What it is |
+|---|---|---|
+| `run.py` | 275 | Plays the user over all 67 cases and grades what reached the database. |
+| `graders.py` | 124 | Decides pass or fail from the raw dataset. **Shares no code with `app/`.** |
+| `compare.py` | 22 | What broke and what got fixed between two runs. This is what caught entry 22. |
+| `label.py` | 87 | Asks the model why each failure failed, so the commonest cause gets fixed first. |
+| `smoke.py` | 111 | The brief's twelve checks against a live server. Run after every deploy. |
+
+**Tests** — `tests/`, 290 of them, about 4 seconds
+
+| File | Lines | What it covers |
+|---|---|---|
+| `conftest.py` | 95 | One real server for the whole run, on a free port with its own database. |
+| `test_policy.py` | 77 | The safety rules alone, no database, no model. |
+| `test_orders.py` | 201 | Carts, confirmations, the double-click race, the order clock. |
+| `test_search.py` | 213 | Search, typos, mishearings, and the reason given when nothing fits. |
+| `test_genie.py` | 667 | The yes gate, the agent loop, the model client. No real model is called. |
+| `test_mcp.py` | 199 | The twelve checks over real HTTP with a real MCP client. |
+| `test_api.py` | 172 | Accounts, sessions, the REST API. |
+| `test_injection.py` | 45 | Hidden instructions in the data must never reach a model. |
+| `test_data.py` | 48 | The dataset, and the claims the design rests on. |
+| `test_evals.py` | 74 | The eval set has to be fair: every case expecting an order has a right answer. |
+
+**The page** — `web/`: `index.html` (120) is the shell, `app.js` (616) is the whole interface with no
+framework, `style.css` (225), `icon.svg`, and `fonts/`. **Data** — `data/`: the contest's dishes,
+restaurants and `intents.json`, plus `DATASET_README.md`. **Deploying** — `Dockerfile`,
+`render.yaml`, `.dockerignore`, `.github/workflows/`, `requirements*.txt`, `pyproject.toml`.
