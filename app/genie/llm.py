@@ -68,6 +68,35 @@ class ModelError(Exception):
         self.status, self.retry_after = status, retry_after
 
 
+# A provider can report a failure inside a 200 stream. Gemini numbers its codes; Groq names them,
+# and a name is all some of them send. The number is what decides whether to wait and retry, so a
+# name has to become one: without this, int("rate_limit_exceeded") raised ValueError, nothing caught
+# it, and a turn that had already filled the cart ended on "I couldn't finish that".
+NAMED_CODES = {
+    "rate_limit_exceeded": 429,
+    "tokens_exceeded": 429,
+    "requests_exceeded": 429,
+    "over_capacity": 503,
+    "service_unavailable": 503,
+    "internal_server_error": 500,
+    "context_length_exceeded": 400,
+    "model_not_found": 404,
+    "invalid_api_key": 401,
+    "authentication_error": 401,
+    "insufficient_quota": 429,
+}
+
+
+def error_in_stream(error: object) -> ModelError:
+    """Read whatever shape the provider used to say it had failed."""
+    detail = error if isinstance(error, dict) else {"message": str(error)}
+    code = detail.get("code")
+    if isinstance(code, bool) or not isinstance(code, (int, float)):
+        named = str(code or detail.get("type") or "").strip()
+        code = int(named) if named.isdigit() else NAMED_CODES.get(named, 500)
+    return ModelError(int(code), str(detail)[:300])
+
+
 class NoModel(Exception):
     """Every provider failed, or the day's ceiling is reached. Genie carries on with rules.py."""
 
@@ -185,7 +214,10 @@ class Models:
                         spoke = spoke or isinstance(piece, str)
                         yield piece
                     return
-                except (ModelError, httpx.HTTPError, json.JSONDecodeError) as e:
+                # ValueError covers a reply that isn't JSON; LookupError and TypeError cover one that
+                # is JSON in a shape we don't expect. A surprising provider should cost its own turn
+                # on the bench, never the user's turn: the cart may already have something in it.
+                except (ModelError, httpx.HTTPError, LookupError, TypeError, ValueError) as e:
                     status = getattr(e, "status", 0)
                     log.warning("%s failed (try %d): %s", provider.name, attempt, str(e)[:300])
                     if spoke:  # half a sentence is already on the page, so starting again would garble it
@@ -240,7 +272,7 @@ class Models:
                     continue
                 chunk = json.loads(data)
                 if "error" in chunk:
-                    raise ModelError(int(chunk["error"].get("code") or 500), str(chunk["error"])[:300])
+                    raise error_in_stream(chunk["error"])
                 if usage := chunk.get("usage"):
                     reply.tokens_in = usage.get("prompt_tokens") or 0
                     # Thinking tokens are billed as output, and not every provider counts them in completion_tokens.

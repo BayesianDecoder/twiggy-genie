@@ -435,6 +435,51 @@ def fake_gemini():
     thread.join(timeout=5)
 
 
+@pytest.fixture
+def provider_that_quits():
+    """Searches, adds to the cart, then reports a named rate limit inside a 200, as Groq does."""
+    app, seen = FastAPI(), []
+    script = [("search_restaurants", {"query": "masala dosa"}), ("add_to_cart", {"dish_id": "D2118"})]
+
+    @app.post("/chat/completions")
+    async def chat(request: Request):
+        await request.json()
+        seen.append(1)
+        usage = {"prompt_tokens": 2000, "completion_tokens": 40, "total_tokens": 2040}
+        if len(seen) > len(script):
+            error = {"message": "Rate limit reached for tokens", "type": "tokens", "code": "rate_limit_exceeded"}
+            return Response(sse({"error": error}), media_type="text/event-stream")
+        name, args = script[len(seen) - 1]
+        call = {"id": f"c{len(seen)}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+        chunks = [{"choices": [{"delta": {"tool_calls": [call]}}]}, {"choices": [], "usage": usage}]
+        return Response(sse(*chunks), media_type="text/event-stream")
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.02)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    thread.join(timeout=5)
+
+
+def test_a_provider_that_quits_mid_turn_still_leaves_a_ticket(chat, monkeypatch, provider_that_quits):
+    """The live bug, end to end: search and add_to_cart worked, the third call came back with a
+    named code inside a 200, and the user was told "I couldn't finish that" while holding a cart
+    with ₹272 of dosa in it. The provider quitting is allowed. Losing the cart with it is not."""
+    monkeypatch.setattr(settings, "model_patience", 0)  # bench it at once, so the test doesn't wait
+    monkeypatch.setattr(loop, "models", Models([Provider("groq", provider_that_quits, "key", "openai/gpt-oss-120b")]))
+    genie = chat()
+    events = genie.say("masala dosa")
+    assert tools_used(events) == ["search_restaurants", "add_to_cart", "preview_order"]
+    assert events[-1]["kind"] == "preview", "a full cart owes the user a ticket, whatever the model did"
+    assert genie.cart()["total"] == 272 and genie.orders() == []
+
+
 def test_a_whole_turn_against_a_server_that_acts_like_gemini(chat, monkeypatch, fake_gemini):
     address, seen = fake_gemini
     monkeypatch.setattr(loop, "models", Models([Provider("gemini", address, "key", "gemini-3.5-flash-lite")]))
@@ -492,6 +537,47 @@ async def test_a_short_limit_is_waited_out_when_there_is_time(monkeypatch):
     good = httpx.Response(200, content=sse({"choices": [{"delta": {"content": "hi"}}]}))
     models = fake(lambda r: replies.pop() if replies else good, "gemini")
     assert (await collect(models))[1].text == "hi" and slept == [1, 27]  # Gemini says how long, in the body
+
+
+@pytest.mark.parametrize(
+    "error, status",
+    [
+        ({"message": "Rate limit reached", "type": "tokens", "code": "rate_limit_exceeded"}, 429),
+        ({"message": "too long", "code": "context_length_exceeded"}, 400),
+        ({"message": "down", "type": "over_capacity"}, 503),  # the name is sometimes only in "type"
+        ({"code": 429, "message": "slow down"}, 429),  # Gemini numbers them
+        ({"code": "503", "message": "down"}, 503),  # a number written as a name
+        ({"message": "something new"}, 500),  # no code at all
+        ("just a string", 500),  # not even a dict
+    ],
+)
+def test_an_error_inside_a_stream_is_read_whatever_shape_it_came_in(error, status):
+    """Groq names its codes, so int() on one raised ValueError, which nothing caught: a turn that
+    had already filled the cart died on "I couldn't finish that". The number is what decides
+    whether to wait and retry, so every shape has to produce one."""
+    assert llm.error_in_stream(error).status == status
+
+
+async def test_a_named_rate_limit_rests_the_provider_instead_of_killing_the_turn(monkeypatch):
+    """A 200 that carries an error chunk is still a failure, and a failure the next provider can
+    answer. Before this it escaped the model client altogether and ended the whole turn."""
+    seen = []
+
+    async def sleep(seconds):
+        pass
+
+    monkeypatch.setattr(llm.asyncio, "sleep", sleep)
+
+    def answer(request):
+        seen.append(request.url.host)
+        if request.url.host == "groq.test":
+            return httpx.Response(200, content=sse({"error": {"code": "rate_limit_exceeded", "message": "slow"}}))
+        return httpx.Response(200, content=sse({"choices": [{"delta": {"content": "hi"}}]}))
+
+    models = fake(answer, "groq", "gemini")
+    assert (await collect(models))[1].text == "hi"  # the turn carries on
+    assert seen[0] == "groq.test" and seen[-1] == "gemini.test"
+    assert models._resting["groq"] > time.monotonic()  # and groq is on the bench
 
 
 async def test_the_daily_ceiling(monkeypatch):

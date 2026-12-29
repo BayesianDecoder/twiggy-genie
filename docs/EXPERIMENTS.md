@@ -387,3 +387,43 @@ argument for not letting a model hold its own leash. And `talk` goes *up* with t
 a second yes above ₹2,000 and a refused dish cost one conversational case. One case of fluency for
 three unsafe actions is not a close call, but it is a real cost, and it is better to know its size
 than to claim there isn't one (`evals/results/2026-12-29_1211_gemini-guardrails-off.json`).
+
+**23. "I couldn't finish that", the fifth cause — and the one that was still live.** Entries 17 to
+21 each fixed a different cause of that sentence. This is a fifth, found by talking to the deployed
+site rather than to a test: "masala dosa" came back with `search_restaurants` fine,
+`add_to_cart` fine, a cart event holding Masala Dosa (Large) at ₹272 — and then "I couldn't finish
+that. Try naming a dish or a restaurant." Exactly the shape entry 21 was supposed to have ended.
+
+The event stream named the culprit without a single guess. `"model_calls": 2` with three steps'
+worth of work, and `"kind": "failed"`, which is set in exactly one place: the blanket
+`except Exception` in `run()`. So the third call to the model had raised something, before the
+reply was ever counted.
+
+`_ask_someone` catches `ModelError`, `httpx.HTTPError` and `json.JSONDecodeError`. The error was
+none of those:
+
+```python
+raise ModelError(int(chunk["error"].get("code") or 500), ...)
+```
+
+Gemini numbers its error codes. **Groq names them** — `rate_limit_exceeded` — and sends that name
+where the number goes. `int("rate_limit_exceeded")` raises `ValueError`, nothing catches it, it
+leaves the model client, leaves the agent loop, and lands in the one handler that turns anything at
+all into "I couldn't finish that". A free-tier token limit, which the code already knew how to wait
+out, was being reported as a bug in Genie.
+
+Two things were wrong, so two things changed. A named code is now read into a number, so the
+existing retry and bench logic can act on it — `rate_limit_exceeded` becomes 429, which means
+temporary, which means wait and try again. And the catch now includes `ValueError`, `LookupError`
+and `TypeError`: a provider's reply arriving in a shape we didn't predict should cost that provider
+a spell on the bench, never cost the user a turn that has already filled their cart.
+
+Worth saying plainly: the daily Gemini quota ran out mid-session, Groq took over, and only then did
+this appear. It had been reachable since Groq was added and no test had come near it, because every
+test wrote the error the way Gemini writes it.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-29_1238_named-error-codes.json`); `evals.compare` reports Broke 0, Fixed 0,
+as it should — the eval harness never hit this path. 299 tests pass, 9 new: seven shapes of error
+chunk, a named limit benching its provider, and the whole turn end to end, which fails on the old
+code with the `ValueError` itself.
