@@ -3,14 +3,45 @@
 - read_answer: is this message a plain yes, a plain no, or something else?
 - stated_allergies: "I'm allergic to soy" is written to the profile. Only ever adds.
 - update_limits: "under 300, no dairy" stays in force until the order is placed.
+- names_food: does this message point at anything orderable at all?
 """
 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Literal
 
 from .. import policy, words
+from ..catalog import catalog
+
+
+def names_food(text: str) -> bool:
+    """True when the message points at something orderable.
+
+    Either it says a word the menu uses, or it states a limit: "under 300", "in 20 minutes",
+    "no peanuts", "two of them". A limit counts because "something spicy under 300" names no
+    dish and is plainly an order. "Thank you for watching" is neither.
+
+    Spelling and sound, but no fuzzy match. Fuzzy gains one case -- a lone Devanagari dish name
+    whose schwa survives roman(), so बिरयानी keys to "biraiani" against the menu's "biriani" --
+    and costs false positives: at every cutoff tried, "do you like me" came back as food. The
+    gained case cannot happen anyway. Adding a dish needs a dish_id, a dish_id comes from a
+    search, and a search for a named dish carries a query, which is itself enough to allow it.
+    """
+    asked = words.read(text)
+    if any(value not in (None, [], ()) for key, value in vars(asked).items() if key != "words"):
+        return True
+    menu = catalog().vocabulary
+    # By sound as well as by spelling. Devanagari comes through roman() with its vowels doubled
+    # -- "masaalaa dosaa" -- and a typed word is a typed word: both still name a dish.
+    return any(word in menu or words.sounds_like(word) in _menu_sounds() for word in asked.words)
+
+
+@lru_cache(maxsize=1)
+def _menu_sounds() -> frozenset[str]:
+    return frozenset(words.sounds_like(word) for word in catalog().vocabulary)
+
 
 _YES = [
     "place the order", "order kar do", "place order", "sounds good", "looks good", "kar dijiye", "order karo", "theek hai",

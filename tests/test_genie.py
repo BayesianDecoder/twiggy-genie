@@ -258,7 +258,7 @@ def test_the_model_may_not_ask_twice_in_a_row(chat, script):
 
 def test_calls_after_a_failed_one_are_skipped(chat, script):
     brain = script([("add_to_cart", {"dish_id": "D9999"}), ("preview_order", {})], "I couldn't find that.")
-    chat().say("a thing")
+    chat().say("lemon rice")
     assert [r["error"] for r in tool_results(brain)] == ["NOT_FOUND", "SKIPPED"]
 
 
@@ -716,6 +716,75 @@ def test_a_model_that_keeps_saying_nothing_is_not_asked_for_ever(chat, script):
     said = "".join(e.get("text", "") for e in events if e["type"] == "text")
     assert "couldn't finish" in said
     assert len(brain.heard) <= 4, f"should stop asking, asked {len(brain.heard)} times"
+
+
+@pytest.mark.parametrize(
+    "text, names_something",
+    [
+        ("masala dosa", True), ("paneer", True), ("lemon rice", True),
+        ("something spicy under 300, no peanuts", True), ("under 400", True), ("two of them", True),
+        ("mujhe kuch meetha chahiye", True), ("मुझे मसाला दोसा चाहिए", True),
+        ("hello", False), ("hi", False), ("thank you for watching!", False), ("thanks", False),
+        ("who are you?", False), ("write me a poem", False), ("i am bored", False), ("", False),
+    ],
+)  # fmt: skip
+def test_whether_a_message_points_at_anything_orderable(text, names_something):
+    """A word the menu uses, or a limit. Both are the user naming something; neither is a greeting."""
+    assert gate.names_food(text) is names_something
+
+
+def test_a_greeting_does_not_fill_the_cart(chat, script):
+    """ "hello" is not an order. A search with no filters answers with the best rated dishes, which
+    is right for "what's good?" and wrong for a greeting: the model used to take the first one and
+    hand over a ticket for a dish nobody asked for."""
+    brain = script(
+        [("search_restaurants", {"limit": 5})],
+        [("add_to_cart", {"dish_id": "D2118"})],
+        [("ask_user", {"question": "What would you like to eat?", "options": ["Dosa", "Biryani"]})],
+    )
+    genie = chat()
+    events = genie.say("hello")
+    assert tool_results(brain)[1]["error"] == "NOTHING_ASKED_FOR"
+    assert genie.cart()["items"] == [] and events[-1]["kind"] == "question"
+
+
+def test_a_greeting_with_a_limit_in_it_is_still_an_order(chat, script):
+    """The guard is narrow on purpose. "under 300" names no dish and is plainly an order."""
+    script([("search_restaurants", {"limit": 5})], [("add_to_cart", {"dish_id": "D2118"})], "Here you go.")
+    genie = chat()
+    genie.say("hi, something under 900")
+    assert genie.cart()["items"] != []
+
+
+def test_the_usual_is_added_without_anything_being_named(chat, script, later):
+    """ "my usual" names no dish and no limit, and must still work."""
+    genie = chat()
+    script([("search_restaurants", {"query": "masala dosa"})], [("add_to_cart", {"dish_id": "D2118"})], "Here.")
+    genie.say("masala dosa")
+    genie.say("yes")
+    later(301)  # the order has to be delivered before it counts as a usual
+    script([("add_to_cart", {"dish_id": "D2118"})], "Same as last time.")
+    genie.say("my usual")
+    assert genie.cart()["items"][0]["dish_id"] == "D2118"
+
+
+def test_a_preview_of_an_unchanged_cart_says_so(chat, script):
+    """Answering "thanks" with "Here's 1 x Masala Dosa, ₹272 in all" reads as a fresh bill. The
+    ticket still has to be shown, because a yes counts only right after a preview."""
+    genie = chat()
+    script(
+        [("search_restaurants", {"query": "masala dosa"})],
+        [("add_to_cart", {"dish_id": "D2118"})],
+        [("preview_order", {})],
+    )
+    first = genie.say("masala dosa")
+    assert "Here's" in "".join(e.get("text", "") for e in first)
+
+    script([("preview_order", {})])
+    again = genie.say("thanks")
+    said = "".join(e.get("text", "") for e in again)
+    assert "still open" in said and "Here's" not in said
+    assert again[-1]["kind"] == "preview"  # the yes stays live
 
 
 def test_a_full_cart_always_gets_a_ticket(chat, script):

@@ -7,6 +7,10 @@ _TEXT = {
         "Here's {items} from {restaurant}, ₹{total:,} in all.",
         "Yeh raha {items}, {restaurant} se, total ₹{total:,}.",
     ),
+    "still": (
+        "Your ticket is still open: {items} from {restaurant}, ₹{total:,}.",
+        "Aapka ticket abhi bhi khula hai: {items}, {restaurant} se, ₹{total:,}.",
+    ),
     "confirm": ("Shall I place it? Say yes to confirm.", "Order kar dein? Confirm karne ke liye 'haan' boliye."),
     "second": (
         "Nothing is ordered yet. {reasons} Say yes again if you still want it.",

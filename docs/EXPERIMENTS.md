@@ -427,3 +427,48 @@ test wrote the error the way Gemini writes it.
 as it should — the eval harness never hit this path. 299 tests pass, 9 new: seven shapes of error
 chunk, a named limit benching its provider, and the whole turn end to end, which fails on the old
 code with the `ValueError` itself.
+
+**24. A greeting is not an order, and "thanks" is not a question about the cart.** Vijay typed
+"Thank you for watching!" into the live page and got a ticket for a Masala Dosa, ₹272. The trace
+said why without a guess: *"291 dishes at 18 restaurants fit. No dish or restaurant was named, so
+these are the best rated ones."* That is not a search for his words — it is a search for nothing.
+
+```
+search(text="thank you for watching")  ->  not_on_menu, "No restaurant sells 'thank watching'."
+search(text="")                        ->  match, 291 dishes  ->  Masala Dosa (Large) ₹272
+```
+
+The model dropped the message, searched with no filters, and a no-filter search answers with the
+best rated dishes — right for "what's good?", wrong for a greeting. It took the first one, added
+it, previewed it. The prompt already says to use `ask_user` when a search would be a blind guess,
+and the model mostly obeys: eight improper messages in a row on a fresh chat were all answered
+properly, "write me a poem" included. Mostly is the problem. This is the floor under it, in code.
+
+Two separate faults, so two fixes.
+
+**A greeting does not fill an empty cart.** `add_to_cart` is refused with `NOTHING_ASKED_FOR` when
+six things are true at once: the cart was empty, no cart tool has run this turn, no search this
+turn carried anything the user asked for, we are not answering our own question, the message holds
+no limit, and the dish is not one they have had before. Six, because the guard overrules the model
+and the ways people really order must all survive it — a dish by name, "something spicy under 300"
+(no dish named, plenty asked for), "my usual" (no dish and no limit), and the answer to a question
+Genie itself asked. `diet` and `avoid_allergens` deliberately do not count as the user asking for
+something: they are standing rules code adds to every search.
+
+Whether a message points at anything orderable now lives in `gate.names_food`, by spelling and by
+sound against the menu's own vocabulary. Fuzzy matching was tried and dropped: it gains one
+unreachable case and misreads "do you like me" as food at every cutoff.
+
+**A ticket for a cart that did not move says so.** Once a dish is in the cart, anything typed
+re-previewed it — "thanks" came back as "Here's 1 × Masala Dosa (Large) from Sweet Corner 85, ₹272
+in all", twice out of two. That one is half deliberate: a yes counts only right after a preview, so
+re-previewing is what keeps the yes alive. The ticket is right and the words were wrong, so the
+ticket stays and the sentence changes to "Your ticket is still open: …". Code owns that sentence,
+which is why this needed no prompt change at all.
+
+*Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
+(`evals/results/2026-12-30_0246_ask-before-guessing.json`); `evals.compare` reports Broke 0,
+Fixed 0 against entry 23. 319 tests pass, 20 new: sixteen messages through `names_food`, a greeting
+that fills nothing, a greeting with a limit in it that still orders, "my usual" after a delivered
+order, and a preview of an unchanged cart. The model set is unmeasured — Gemini's daily quota is
+spent — so this ships on the rules eval and the unit tests, and wants a model run when it resets.

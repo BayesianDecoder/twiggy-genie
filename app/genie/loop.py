@@ -140,6 +140,12 @@ async def turn(user_id: str, token: str, text: str, mcp_url: str) -> AsyncIterat
             yield event
 
 
+# What a search carries when the user has asked for something, as opposed to the standing rules
+# code adds to every search. diet and avoid_allergens are deliberately not here: they come from
+# the profile, so they say nothing about this message.
+ASKED_FOR = ("query", "cuisine", "max_price", "max_eta_minutes", "min_rating", "min_spice", "max_spice", "sort_by")
+
+
 class Turn:
     def __init__(self, user_id: str, token: str, text: str, mcp_url: str):
         self.user_id, self.token, self.text, self.mcp_url = user_id, token, text, mcp_url
@@ -147,6 +153,8 @@ class Turn:
         self.said, self.kind = "", "text"  # what Genie says, saved at the end
         self.offline = False  # the model was lost part way through, and rules.py took over
         self.filled = False  # something went into the cart this turn, so it owes the user a ticket
+        self.touched = False  # a cart tool changed the cart this turn, so a preview is news
+        self.narrowed = False  # a search this turn carried something the user actually asked for
         self.awaiting: str | None = None  # the confirmation this reply asks about
         self.placed = False
         self.seen: dict[str, dict] = {}  # every dish the tools returned, by id
@@ -308,9 +316,14 @@ class Turn:
                 if not self.said.strip():
                     # The model wrote no sentence of its own, so say what is in the cart rather
                     # than only where it came from. Every word here comes from the preview.
+                    #
+                    # Which sentence depends on whether the cart moved. Answering "thanks" with
+                    # "Here's 1 x Masala Dosa, 272 in all" reads as a fresh bill for something
+                    # they did not just ask for. The ticket still has to be shown — a yes counts
+                    # only right after a preview — so the ticket stays and the words change.
                     cart = preview["cart"]
                     found = say(
-                        "found",
+                        "found" if self.touched else "still",
                         self.hinglish,
                         items=item_list(cart["items"]),
                         restaurant=cart["restaurant_name"],
@@ -383,7 +396,8 @@ class Turn:
                     # "Filled" has to mean the cart holds something, not that a cart tool
                     # worked: update_cart_item with a quantity of 0 empties it, and previewing
                     # an empty cart only produces "Add a dish first".
-                    if ok and name in ("add_to_cart", "update_cart_item"):
+                    if ok and name in ("add_to_cart", "update_cart_item", "clear_cart"):
+                        self.touched = True
                         self.filled = bool(result.get("items"))
                     self._remember(name, ok, result)
                 failed = not ok
@@ -411,6 +425,26 @@ class Turn:
         if self.choices:
             yield {"type": "choices", "options": self.choices}
 
+    def _wants_nothing_yet(self, dish_id: str) -> bool:
+        """True when nothing said this turn points at a dish, so adding one would be a guess.
+
+        "hello" is not an order. The model searches anyway, and a search with no filters answers
+        with the best rated dishes, which is right for "what's good?" and wrong for a greeting:
+        the model took the first one, added it, and the user got a ₹272 ticket for saying hi.
+        Asking is the model's job and it mostly does it; this is the floor under that, in code.
+
+        Four things have to be true at once, so the usual ways of ordering are untouched: the cart
+        was empty, no search this turn carried anything the user asked for, the message held no
+        limit either, and the dish is not one they have had before ("my usual" names a dish
+        without naming it).
+        """
+        if self.touched or self.narrowed or self.context.cart.items or self.context.just_asked:
+            return False  # a cart, a search they shaped, or an answer to our own question
+        if gate.names_food(self.text):
+            return False
+        eaten = {item.dish_id for usual in self.context.usuals for item in usual.get("items", [])}
+        return dish_id.upper() not in eaten
+
     def _check(self, call: dict) -> tuple[str, dict, dict | None]:
         """Look at a proposed call before it runs. Returns (tool name, arguments, problem or None).
 
@@ -430,6 +464,9 @@ class Turn:
         limits = self.context.limits if settings.policy_mode == "enforce" else {}
         avoid = limits.get("avoid", [])
         if name == "search_restaurants":
+            # Read before code adds the profile's own filters below: diet and allergies are the
+            # user's standing rules, not something they asked for in this message.
+            self.narrowed = self.narrowed or any(args.get(k) not in (None, "", [], ()) for k in ASKED_FOR)
             args["avoid_allergens"] = sorted({*(args.get("avoid_allergens") or []), *avoid})
             if stated := limits.get("diet"):
                 given = str(args.get("diet") or stated).lower()
@@ -440,8 +477,12 @@ class Turn:
             args = {k: v for k, v in args.items() if v not in (None, [], "")}
         elif name == "preview_order" and limits.get("max_total"):
             args["max_total"] = min(args.get("max_total") or limits["max_total"], limits["max_total"])
-        elif name == "add_to_cart" and (dish := self.seen.get(str(args.get("dish_id", "")).upper())):
-            if clash := sorted(set(avoid) & set(dish["allergens"])):
+        elif name == "add_to_cart":
+            if settings.policy_mode == "enforce" and self._wants_nothing_yet(str(args.get("dish_id", ""))):
+                message = "They have not said what they want yet. Ask them with ask_user before adding anything."
+                return name, args, {"error": "NOTHING_ASKED_FOR", "message": message}
+            dish = self.seen.get(str(args.get("dish_id", "")).upper())
+            if dish and (clash := sorted(set(avoid) & set(dish["allergens"]))):
                 message = f"{dish['name']} contains {', '.join(clash)}, and the user said no to that for this order."
                 return name, args, {"error": "USER_SAID_NO", "message": message}
         elif name == "ask_user" and self.context.just_asked:

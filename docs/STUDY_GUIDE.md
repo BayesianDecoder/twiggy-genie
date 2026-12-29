@@ -210,7 +210,7 @@ About 60 minutes. Read `evals/`, `tests/test_injection.py`, `docs/EXPERIMENTS.md
 
 ## Every file, in one line
 
-A judge can point at any file and ask what it does. There are 41 files of real code and 7,410
+A judge can point at any file and ask what it does. There are 41 files of real code and 7,555
 lines, plus three empty `__init__.py`, so the
 sections above cover the ones worth a walkthrough; this is so no file can surprise you. Each one's
 own first line says the same thing — `head -5 app/policy.py` in front of a judge is a fair answer.
@@ -241,12 +241,12 @@ own first line says the same thing — `head -5 app/policy.py` in front of a jud
 
 | File | Lines | What it is |
 |---|---|---|
-| `gate.py` | 108 | The parts that must not depend on a model — the yes gate above all. |
+| `gate.py` | 139 | The parts that must not depend on a model — the yes gate above all. |
 | `prompts.py` | 132 | Everything the model is told. Nothing in here is a safety rule. |
-| `loop.py` | 490 | One chat turn, start to finish. The longest file, and the one to know best. |
+| `loop.py` | 531 | One chat turn, start to finish. The longest file, and the one to know best. |
 | `llm.py` | 294 | Talks to any OpenAI-shaped chat API. Handles a provider resting, a model answering with nothing, and one that fails inside a 200. |
 | `rules.py` | 92 | The brain with no model: read the words, search, add the best match, preview. |
-| `say.py` | 50 | The sentences about money and orders. Code writes these so a model can't get them wrong. |
+| `say.py` | 54 | The sentences about money and orders. Code writes these so a model can't get them wrong. |
 
 **Evals** — `evals/`
 
@@ -258,7 +258,7 @@ own first line says the same thing — `head -5 app/policy.py` in front of a jud
 | `label.py` | 87 | Asks the model why each failure failed, so the commonest cause gets fixed first. |
 | `smoke.py` | 111 | The brief's twelve checks against a live server. Run after every deploy. |
 
-**Tests** — `tests/`, 299 of them, about 4 seconds
+**Tests** — `tests/`, 319 of them, about 4 seconds
 
 | File | Lines | What it covers |
 |---|---|---|
@@ -266,7 +266,7 @@ own first line says the same thing — `head -5 app/policy.py` in front of a jud
 | `test_policy.py` | 77 | The safety rules alone, no database, no model. |
 | `test_orders.py` | 201 | Carts, confirmations, the double-click race, the order clock. |
 | `test_search.py` | 213 | Search, typos, mishearings, and the reason given when nothing fits. |
-| `test_genie.py` | 753 | The yes gate, the agent loop, the model client. No real model is called. |
+| `test_genie.py` | 822 | The yes gate, the agent loop, the model client. No real model is called. |
 | `test_mcp.py` | 199 | The twelve checks over real HTTP with a real MCP client. |
 | `test_api.py` | 172 | Accounts, sessions, the REST API. |
 | `test_injection.py` | 45 | Hidden instructions in the data must never reach a model. |
