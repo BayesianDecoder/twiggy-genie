@@ -102,25 +102,27 @@ class _Search:
     def fix_typo(self, word: str, vowels_unsure: bool = False) -> str:
         """So that "biriyani" finds biryani, and "panner" finds paneer. The change is in the answer.
 
-        Two passes, because a typed word and a misheard word go wrong differently. Typing slips on
-        letters, so compare spellings. Speech recognition slips on sounds, so compare sounds.
+        A typed word and a misheard word go wrong differently, so there are four tries, surest
+        first. Typing slips on letters, so compare spellings. Speech slips on sounds, so compare
+        sounds. Each try only runs when the one before it found nothing.
         """
         vocabulary = catalog().vocabulary
         if word in vocabulary:
             return word
         by_sound, sound = _by_sound(), words.sounds_like(word)
-        long_enough = len(sound) >= 4  # two or three sounds collide with half the menu
-        # Sounding exactly alike beats looking a bit alike: "panir" is paneer, not Pani Puri.
+        # Three sounds are enough to trust an exact match: "phish" keys to "fis" and is fish. A
+        # fuzzy match needs four, because two or three sounds look alike across half the menu.
         if len(sound) >= 3 and sound in by_sound:
+            # Sounding exactly alike beats looking a bit alike: "panir" is paneer, not Pani Puri.
             close = [by_sound[sound]]
         elif close := get_close_matches(word, vocabulary, n=1, cutoff=0.8):
-            pass
+            pass  # close is bound to [] when this finds nothing, which the tries below rely on
         elif vowels_unsure and len(same_bones := _by_bones().get(_bones(word), [])) == 1:
             # Same consonants, any vowels: "chikan" is chicken, "matan" is mutton. Hindi writes
             # its vowels loosely and speech hears them worse. Only when the consonants point at
             # one word: butter and bhature are both "btr", and guessing there would be a lie.
             close = same_bones
-        elif long_enough and (near := get_close_matches(sound, list(by_sound), n=1, cutoff=0.82)):
+        elif len(sound) >= 4 and (near := get_close_matches(sound, list(by_sound), n=1, cutoff=0.82)):
             close = [by_sound[near[0]]]
         if not close:
             return word
