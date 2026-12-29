@@ -219,6 +219,11 @@ These are design decisions, not style preferences. Each one is held up by a test
 - Asked to *show* a dish rather than order one, Genie adds the best match and previews it instead
   of listing a few. That is deliberate — the preview is where people change their mind — but it is
   the thing most people notice first.
+- Gemini's free tier has a **daily** cap, not only a per-minute one, and a few full eval runs
+  reach it. Groq then takes over; if that is out too, the footer says "rules (no model)" and Genie
+  keeps taking orders on rules alone until the cap resets. Nothing breaks and nothing becomes
+  unsafe, but conversation gets noticeably worse, so a demo on a day of heavy eval runs is a bad
+  idea.
 - An outside assistant could call `place_order` twice without asking its user again. The server forces two separate steps, but only Genie's own yes gate proves that a person answered.
 
 More: [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and why, [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md) for what was built and tested.
