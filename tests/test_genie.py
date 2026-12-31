@@ -748,6 +748,53 @@ def test_a_greeting_does_not_fill_the_cart(chat, script):
     assert genie.cart()["items"] == [] and events[-1]["kind"] == "question"
 
 
+def test_a_non_answer_to_our_own_question_still_fills_nothing(chat, script):
+    """The first guard let any reply through once Genie had asked something, and went quiet in the
+    one place it was needed most: Genie asks "what would you like?", the reply is still not an
+    order, and a dish lands in the cart anyway. Found live, not in a test."""
+    script([("ask_user", {"question": "What would you like to eat?", "options": ["Dosa", "Idli"]})])
+    genie = chat()
+    genie.say("hello")
+    brain = script(
+        [("search_restaurants", {"limit": 5})],
+        [("add_to_cart", {"dish_id": "D2118"})],
+        [("ask_user", {"question": "What are you in the mood for?", "options": ["Dosa", "Idli"]})],
+    )
+    genie.say("thank you for watching!")
+    assert tool_results(brain)[1]["error"] == "NOTHING_ASKED_FOR" and genie.cart()["items"] == []
+
+
+def test_a_dish_genie_just_offered_can_be_picked_without_naming_it(chat, script):
+    """ "the second one" names no dish and no limit, and has to work: Genie put the names on the
+    screen a moment ago, so picking one is not a guess."""
+    script([("search_restaurants", {"query": "dosa"})], "Masala Dosa (Large) or Rava Dosa?")
+    genie = chat()
+    genie.say("dosa")
+    script([("add_to_cart", {"dish_id": "D2118"})], [("preview_order", {})])
+    events = genie.say("the second one")
+    assert genie.cart()["items"][0]["dish_id"] == "D2118" and events[-1]["kind"] == "preview"
+
+
+def test_chit_chat_that_orders_nothing_is_not_an_apology(chat, script):
+    """A model that searches, finds nothing worth adding and stops has understood "thank you for
+    watching!" correctly. "I couldn't finish that" over it reads as a bug in the app."""
+    script([("search_restaurants", {"limit": 5})], "", "", "")  # searched, then nothing to say
+    genie = chat()
+    events = genie.say("thank you for watching!")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    assert said.strip() == "What would you like to eat?" and events[-1]["kind"] == "question"
+    assert genie.cart()["items"] == []
+
+
+def test_the_same_silence_over_a_real_request_still_says_something_went_wrong(chat, script):
+    """The apology is right when they did ask for food and nothing came of it."""
+    script([("search_restaurants", {"query": "masala dosa"})], "", "", "")
+    genie = chat()
+    events = genie.say("masala dosa")
+    said = "".join(e.get("text", "") for e in events if e["type"] == "text")
+    assert "couldn't finish" in said
+
+
 def test_a_greeting_with_a_limit_in_it_is_still_an_order(chat, script):
     """The guard is narrow on purpose. "under 300" names no dish and is plainly an order."""
     script([("search_restaurants", {"limit": 5})], [("add_to_cart", {"dish_id": "D2118"})], "Here you go.")

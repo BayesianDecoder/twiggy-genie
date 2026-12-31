@@ -466,9 +466,41 @@ re-previewing is what keeps the yes alive. The ticket is right and the words wer
 ticket stays and the sentence changes to "Your ticket is still open: …". Code owns that sentence,
 which is why this needed no prompt change at all.
 
+**Then it was tried against the real thing, and the first version of the guard did nothing.**
+Twice. Both times for a reason no unit test could have found, because both were about what a model
+really does rather than what it was scripted to do.
+
+*It stood down whenever Genie had just asked a question.* That was meant to protect "the second
+one", which names no dish. But the sequence that matters is exactly: Genie asks "what would you
+like?", the user types something that is still not an order, and a dish lands in the cart. The
+guard was asleep in the one place it was needed. "The second one" is now protected properly, by
+the dish ids Genie named in its own last reply — a fact in the database, not a guess.
+
+*It took the model's own search as proof the user had named something.* Asked "thank you for
+watching!", the model searched `{"cuisine": "North Indian", "query": "paneer"}`. Neither word is
+in the message. A search is only evidence if its words came from the user, so `echoes_the_user`
+now checks that, by spelling and by sound. It still lets a restaurant name through — "Spice Hub 7"
+is not on the menu, but it is in what they typed.
+
+**And one more thing fell out of it.** With the cart no longer filling, the turn ended on "I
+couldn't finish that. Try naming a dish or a restaurant." A model that searches, finds nothing
+worth adding and stops has understood "thank you for watching!" perfectly. Apologising for that
+reads as a broken app. When the message named no food and the cart is empty, Genie now asks what
+they want instead — and the apology stays for when they really did ask for food and nothing came
+of it.
+
+Live, on the same six messages that started this:
+
+| | before | after |
+|---|---|---|
+| "hello" | question | question |
+| "thank you for watching!" | **ticket, ₹272** | "What would you like to eat?" |
+| "thanks bro" | **ticket, ₹272** | answers, orders nothing |
+| "masala dosa" | ticket, ₹272 | ticket, ₹272 |
+| "thanks" | **"Here's 1 × Masala Dosa… ₹272 in all"** | "Your ticket is still open: …" |
+
 *Measured:* 40 of 40 intents, 12 of 15 traps, 5 of 12 talk, 0 unsafe
-(`evals/results/2026-12-30_0246_ask-before-guessing.json`); `evals.compare` reports Broke 0,
-Fixed 0 against entry 23. 319 tests pass, 20 new: sixteen messages through `names_food`, a greeting
-that fills nothing, a greeting with a limit in it that still orders, "my usual" after a delivered
-order, and a preview of an unchanged cart. The model set is unmeasured — Gemini's daily quota is
-spent — so this ships on the rules eval and the unit tests, and wants a model run when it resets.
+(`evals/results/2026-12-31_2137_ask-what-they-want.json`); `evals.compare` reports Broke 0, Fixed 0
+against entry 23, and again across both rounds of the guard. 323 tests pass, 24 new. The model set
+is unmeasured — Gemini's daily quota is spent — so this ships on the rules eval, the unit tests and
+a live pass, and wants a model run when it resets.

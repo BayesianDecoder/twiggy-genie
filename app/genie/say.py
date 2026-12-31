@@ -35,6 +35,10 @@ _TEXT = {
         "Abhi mera language model available nahi hai, isliye simple request hi samajh paunga, jaise "
         '"masala dosa under 300".',
     ),
+    "what": (
+        "What would you like to eat?",
+        "Kya khane ka man hai?",
+    ),
     "stuck": (
         "I couldn't finish that. Try naming a dish or a restaurant.",
         "Yeh pura nahi ho paya. Kisi dish ya restaurant ka naam bataiye.",

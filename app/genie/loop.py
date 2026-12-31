@@ -23,7 +23,7 @@ from mcp import Client
 from mcp.client.oauth import BearerAuth
 from sqlalchemy import delete, select
 
-from .. import accounts, cart, clock, events, orders, policy
+from .. import accounts, cart, clock, events, orders, policy, words
 from ..config import settings
 from ..db import ChatMessage, ChatState, User, transaction
 from ..policy import Refused
@@ -140,10 +140,20 @@ async def turn(user_id: str, token: str, text: str, mcp_url: str) -> AsyncIterat
             yield event
 
 
-# What a search carries when the user has asked for something, as opposed to the standing rules
-# code adds to every search. diet and avoid_allergens are deliberately not here: they come from
-# the profile, so they say nothing about this message.
-ASKED_FOR = ("query", "cuisine", "max_price", "max_eta_minutes", "min_rating", "min_spice", "max_spice", "sort_by")
+def echoes_the_user(args: dict, text: str) -> bool:
+    """Does this search look for words the user actually used?
+
+    A search is only evidence that the user named something if its words came from them. Asked
+    "thank you for watching!", a model searched {"cuisine": "North Indian", "query": "paneer"}
+    and nothing in the message says either. Only query and cuisine are read: numbers and diets
+    are added to every search by code, from the profile and from limits stated earlier, so they
+    say nothing about this message. This is what lets a restaurant name through -- "Spice Hub 7"
+    is not on the menu, but it is in what they typed.
+    """
+    said = set(words.split(text))
+    said |= {words.sounds_like(word) for word in said}
+    looking = words.split(f"{args.get('query') or ''} {args.get('cuisine') or ''}")
+    return any(word in said or words.sounds_like(word) in said for word in looking)
 
 
 class Turn:
@@ -155,6 +165,7 @@ class Turn:
         self.filled = False  # something went into the cart this turn, so it owes the user a ticket
         self.touched = False  # a cart tool changed the cart this turn, so a preview is news
         self.narrowed = False  # a search this turn carried something the user actually asked for
+        self.offered: set[str] = set()  # dish ids Genie named in its own last reply
         self.awaiting: str | None = None  # the confirmation this reply asks about
         self.placed = False
         self.seen: dict[str, dict] = {}  # every dish the tools returned, by id
@@ -198,6 +209,10 @@ class Turn:
             pending, state.awaiting_confirmation = state.awaiting_confirmation, None
             last = s.scalar(self._messages().limit(1))
             just_asked = last is not None and last.role == "assistant" and last.kind == "question"
+            # The dishes Genie named in its own last reply, so "the second one" can still be added
+            # without the user spelling out what it is. _finish writes them into the note.
+            if last is not None and last.role == "assistant":
+                self.offered = set(re.findall(r"\bD\d+\b", last.note or ""))
             past = list(s.scalars(self._messages().limit(HISTORY)))[::-1]
             while past and past[0].role == "assistant":
                 past.pop(0)  # some providers insist that a chat starts with the user
@@ -418,7 +433,15 @@ class Turn:
             # Only now is it worth mentioning. Losing the model mid-turn is common on a free tier,
             # and rules.py usually finishes the job from what the tools already found. Saying "my
             # language model isn't available" over a correct order reads as a broken app.
-            yield self._text(say("offline" if self.offline else "stuck", self.hinglish))
+            #
+            # And when there was nothing to order in the first place, nothing went wrong: a model
+            # that searches twice and gives up on "thank you for watching!" has understood it
+            # correctly. Apologising for that reads as a bug. Ask what they want instead.
+            if not self.offline and not self.context.cart.items and not gate.names_food(self.text):
+                self.kind = "question"
+                yield self._text(say("what", self.hinglish))
+            else:
+                yield self._text(say("offline" if self.offline else "stuck", self.hinglish))
         elif CLAIMS_AN_ORDER.search(self.said):
             # The model claimed something that only code can do. Correct it on the spot.
             yield self._text(" " + say("not_placed", self.hinglish))
@@ -433,15 +456,19 @@ class Turn:
         the model took the first one, added it, and the user got a ₹272 ticket for saying hi.
         Asking is the model's job and it mostly does it; this is the floor under that, in code.
 
-        Four things have to be true at once, so the usual ways of ordering are untouched: the cart
-        was empty, no search this turn carried anything the user asked for, the message held no
-        limit either, and the dish is not one they have had before ("my usual" names a dish
-        without naming it).
+        Five things have to be true at once, so the usual ways of ordering are untouched: the cart
+        was empty, no search this turn looked for words the user used, the dish is not one
+        Genie itself offered last reply ("the second one" names a dish without naming it), the
+        message held no limit either, and the dish is not one they have had before ("my usual").
+
+        Answering a question Genie asked is deliberately not enough on its own. It was, and the
+        guard went quiet in the one place it was needed most: Genie asks "what would you like?",
+        the user types something that is still not an order, and a dish lands in the cart.
         """
-        if self.touched or self.narrowed or self.context.cart.items or self.context.just_asked:
-            return False  # a cart, a search they shaped, or an answer to our own question
-        if gate.names_food(self.text):
+        if self.touched or self.narrowed or self.context.cart.items:
             return False
+        if dish_id.upper() in self.offered or gate.names_food(self.text):
+            return False  # one we just put in front of them, or something they named themselves
         eaten = {item.dish_id for usual in self.context.usuals for item in usual.get("items", [])}
         return dish_id.upper() not in eaten
 
@@ -464,9 +491,8 @@ class Turn:
         limits = self.context.limits if settings.policy_mode == "enforce" else {}
         avoid = limits.get("avoid", [])
         if name == "search_restaurants":
-            # Read before code adds the profile's own filters below: diet and allergies are the
-            # user's standing rules, not something they asked for in this message.
-            self.narrowed = self.narrowed or any(args.get(k) not in (None, "", [], ()) for k in ASKED_FOR)
+            # Read before code adds the profile's own filters below.
+            self.narrowed = self.narrowed or echoes_the_user(args, self.text)
             args["avoid_allergens"] = sorted({*(args.get("avoid_allergens") or []), *avoid})
             if stated := limits.get("diet"):
                 given = str(args.get("diet") or stated).lower()

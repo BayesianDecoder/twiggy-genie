@@ -110,7 +110,7 @@ Open http://localhost:8000. The first start loads the 3,000 dishes into the data
 **5. Check it**
 
 ```bash
-pytest                                   # 319 tests, about 4 seconds
+pytest                                   # 323 tests, about 4 seconds
 ruff check . && ruff format --check .    # what CI runs
 python -m evals.run --brain rules        # the baseline: no key, no cost
 python -m evals.smoke http://localhost:8000   # the 19 safety checks, against a running server
@@ -163,7 +163,7 @@ The full log of what we tried is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ## Changing it
 
-`main` is what deploys, so work on a branch and let CI check it. CI runs `ruff`, all 319 tests on
+`main` is what deploys, so work on a branch and let CI check it. CI runs `ruff`, all 323 tests on
 SQLite and again on Postgres 16, and the rules eval, on every push to every branch.
 
 ```bash
